@@ -4,13 +4,11 @@ import domain.Car;
 import domain.Client;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CarTest {
     @Test
-    void noArgsConstructorInitializesFieldsToDefaults() {
+    void noArgsConstructor_whenCarCreated_initializesDefaultFields() {
         Car car = new Car();
 
         assertNull(car.getId());
@@ -22,7 +20,7 @@ class CarTest {
     }
 
     @Test
-    void allArgsConstructorAndAccessorsCoverEveryField() {
+    void allArgsConstructorAndAccessors_whenCarUsed_coverEveryField() {
         Client owner = new Client(7L, "Ada", "Lovelace");
         Car car = new Car(1L, "Model S", "Tesla", 2024, owner, "VIN-123");
 

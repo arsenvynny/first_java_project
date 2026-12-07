@@ -7,17 +7,11 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class MechanicTest {
     @Test
-    void noArgsConstructorSetsAvailabilityAndCreatesIndependentSpecializationLists() {
+    void noArgsConstructor_whenMechanicsCreated_setsDefaultsAndIndependentLists() {
         Mechanic first = new Mechanic();
         Mechanic second = new Mechanic();
 
@@ -30,7 +24,7 @@ class MechanicTest {
     }
 
     @Test
-    void accessorsCoverEveryField() {
+    void accessors_whenMechanicUsed_coverEveryField() {
         Mechanic mechanic = new Mechanic();
         List<Specialization> specializations = new ArrayList<>(List.of(
                 Specialization.ENGINE_REPAIR, Specialization.ELECTRICIAN));

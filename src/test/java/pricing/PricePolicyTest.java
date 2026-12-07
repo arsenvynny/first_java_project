@@ -3,6 +3,7 @@ package pricing;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 class PricePolicyTest {
 
     @Test
-    void noRulesReturnTheSumOfWorkAndPartsPrices() {
+    void getTotalPrice_whenNoRulesConfigured_returnsWorkAndPartsSum() {
         PricePolicy policy = new PricePolicy(List.of());
 
         BigDecimal result = policy.getTotalPrice(info("120.00", "45.50", false));
@@ -23,7 +24,7 @@ class PricePolicyTest {
     }
 
     @Test
-    void singleRuleReceivesThePriceInfoAndAppliesToTheCombinedPrice() {
+    void getTotalPrice_whenSingleRuleConfigured_appliesItToCombinedPrice() {
         OrderPriceInfo orderInfo = info("120.00", "45.50", true);
         List<BigDecimal> inputs = new ArrayList<>();
         List<OrderPriceInfo> infos = new ArrayList<>();
@@ -42,7 +43,7 @@ class PricePolicyTest {
     }
 
     @Test
-    void multipleRulesAreComposedInListOrder() {
+    void getTotalPrice_whenMultipleRulesConfigured_composesThemInListOrder() {
         List<String> calls = new ArrayList<>();
         OrderPriceInfo orderInfo = info("100.00", "20.00", true);
         PricingRule addWorkPrice = (price, receivedInfo) -> {
@@ -68,15 +69,28 @@ class PricePolicyTest {
         assertEquals(List.of("work-price", "double", "parts-price"), calls);
     }
 
+    @Test
+    void getTotalPrice_whenRulesAreSpringOrdered_appliesConfiguredOrder() {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(
+                PricePolicy.class, MinOrderPriceRule.class, ProfitPriceRule.class, UrgentPriceRule.class)) {
+            PricePolicy policy = context.getBean(PricePolicy.class);
+
+            BigDecimal result = policy.getTotalPrice(info("50.00", "0.00", true));
+
+            assertEquals(0, new BigDecimal("140.00").compareTo(result));
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({
             "0.00, 0.00, 130.00",
             "100.00, 0.00, 130.0000",
             "200.00, 50.00, 325.0000"
     })
-    void policyRunsTheRealPricingRulesInTheirConfiguredOrder(String workPrice, String partsPrice, String expected) {
+    void getTotalPrice_whenRealRulesConfigured_appliesThemInConfiguredOrder(
+            String workPrice, String partsPrice, String expected) {
         PricePolicy policy = new PricePolicy(List.of(
-                new MinOrderPriceRule(), new UrgentPriceRule(), new ProfitPriceRule()));
+                new MinOrderPriceRule(), new ProfitPriceRule(), new UrgentPriceRule()));
 
         BigDecimal result = policy.getTotalPrice(info(workPrice, partsPrice, false));
 

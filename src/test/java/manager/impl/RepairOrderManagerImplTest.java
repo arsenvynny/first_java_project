@@ -10,11 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pricing.OrderPriceInfo;
 import pricing.PricePolicy;
-import service.CarService;
-import service.EventService;
-import service.MechanicService;
-import service.OrderService;
-import service.WorkService;
+import service.*;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -28,15 +24,45 @@ class RepairOrderManagerImplTest {
     private static final Long ORDER_ID = 10L;
     private static final Long WORK_ID = 20L;
 
-    @Mock private PricePolicy pricePolicy;
-    @Mock private CarService carService;
-    @Mock private EventService eventService;
-    @Mock private MechanicService mechanicService;
-    @Mock private OrderService orderService;
-    @Mock private WorkService workService;
-    @InjectMocks private RepairOrderManagerImpl manager;
+    @Mock
+    private PricePolicy pricePolicy;
+    @Mock
+    private CarService carService;
+    @Mock
+    private ClientService clientService;
+    @Mock
+    private EventService eventService;
+    @Mock
+    private MechanicService mechanicService;
+    @Mock
+    private OrderService orderService;
+    @Mock
+    private WorkService workService;
+    @InjectMocks
+    private RepairOrderManagerImpl manager;
 
     private Order order;
+
+    @Test
+    void createCar_whenOwnerExists_resolvesOwnerBeforePersistence() {
+        Client owner = new Client(7L, "Ada", "Lovelace");
+        when(clientService.findById(7L)).thenReturn(owner);
+        Car newCar = new Car();
+        when(carService.create(newCar)).thenReturn(newCar);
+
+        assertSame(newCar, manager.createCar(newCar, 7L));
+        assertSame(owner, newCar.getOwner());
+        verify(carService).create(newCar);
+    }
+
+    @Test
+    void createCar_whenOwnerIdIsMissing_rejectsBeforeCallingServices() {
+        Car car = new Car();
+
+        assertThrows(IllegalArgumentException.class, () -> manager.createCar(car, null));
+
+        verifyNoInteractions(clientService, carService);
+    }
 
     @BeforeEach
     void setUp() {
@@ -54,7 +80,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void createOrderLoadsCarCreatesOrderAndRecordsEvent() {
+    void createOrder_whenCarAndPriorityAreValid_persistsOrderAndEvent() {
         Car car = new Car();
         car.setId(1L);
         when(carService.findById(1L)).thenReturn(car);
@@ -74,14 +100,14 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void createOrderRejectsMissingInputs() {
+    void createOrder_whenInputsAreMissing_rejectsCreation() {
         assertThrows(IllegalArgumentException.class, () -> manager.createOrder(null, Priority.NORMAL));
         assertThrows(IllegalArgumentException.class, () -> manager.createOrder(1L, null));
         verifyNoInteractions(carService, orderService, eventService);
     }
 
     @Test
-    void addWorksRejectsInvalidOrderStateAndInputs() {
+    void addWorks_whenOrderStateOrWorksAreInvalid_rejectsAddition() {
         order.setStatus(OrderStatus.CREATED);
         assertThrows(IllegalStateException.class, () -> manager.addWorks(ORDER_ID, List.of(new Work())));
 
@@ -94,7 +120,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void addWorksCreatesAndAssociatesEachWorkAndRecordsEvents() {
+    void addWorks_whenOrderIsDiagnosed_persistsWorksAndRecordsEvents() {
         order.setStatus(OrderStatus.DIAGNOSED);
         Work first = new Work();
         Work second = new Work();
@@ -117,7 +143,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void diagnoseValidatesStateThenUpdatesAndRecordsEvent() {
+    void diagnose_whenOrderIsCreated_updatesStateAndRecordsEvent() {
         order.setStatus(OrderStatus.DIAGNOSED);
         assertThrows(IllegalStateException.class, () -> manager.diagnose(ORDER_ID));
         order.setStatus(OrderStatus.CREATED);
@@ -129,7 +155,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void approveRequiresDiagnosisAndAtLeastOneWork() {
+    void approve_whenOrderIsDiagnosedWithWorks_approvesAndRecordsEvent() {
         assertThrows(IllegalStateException.class, () -> manager.approve(ORDER_ID));
         order.setStatus(OrderStatus.DIAGNOSED);
         assertThrows(IllegalStateException.class, () -> manager.approve(ORDER_ID));
@@ -142,7 +168,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void assignMechanicValidatesAllPreconditionsAndAssignsAvailableQualifiedMechanic() {
+    void assignMechanic_whenMechanicIsAvailableAndQualified_assignsMechanic() {
         assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, 4L));
         order.setStatus(OrderStatus.APPROVED);
         assertThrows(IllegalArgumentException.class, () -> manager.assignMechanic(ORDER_ID, null));
@@ -176,7 +202,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void makeInProgressValidatesStateAndMechanic() {
+    void makeInProgress_whenOrderIsApprovedAndAssigned_startsWork() {
         assertThrows(IllegalStateException.class, () -> manager.makeInProgress(ORDER_ID));
         order.setStatus(OrderStatus.APPROVED);
         assertThrows(IllegalStateException.class, () -> manager.makeInProgress(ORDER_ID));
@@ -189,7 +215,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void markWorkDoneValidatesAndCompletesWork() {
+    void markWorkDone_whenOrderIsInProgress_marksWorkCompleted() {
         assertThrows(IllegalArgumentException.class, () -> manager.markWorkDone(null));
         Work work = new Work();
         work.setId(WORK_ID);
@@ -209,7 +235,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void completeRequiresInProgressAndAllWorkDoneThenReleasesMechanic() {
+    void complete_whenAllWorkIsDone_completesOrderAndReleasesMechanic() {
         assertThrows(IllegalStateException.class, () -> manager.complete(ORDER_ID));
         order.setStatus(OrderStatus.IN_PROGRESS);
         Mechanic mechanic = new Mechanic();
@@ -234,7 +260,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void cancelRejectsTerminalOrders() {
+    void cancel_whenOrderIsTerminal_rejectsCancellation() {
         order.setStatus(OrderStatus.COMPLETED);
         assertThrows(IllegalStateException.class, () -> manager.cancel(ORDER_ID));
         order.setStatus(OrderStatus.CANCELLED);
@@ -242,7 +268,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void cancelUnlinksUnfinishedWorksPricesCompletedWorksAndReleasesMechanic() {
+    void cancel_whenSomeWorksAreCompleted_unlinksOthersAndPricesCompletedWork() {
         order.setStatus(OrderStatus.IN_PROGRESS);
         Mechanic mechanic = new Mechanic();
         mechanic.setAvailable(false);
@@ -272,7 +298,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void cancelWithoutCompletedWorksSkipsRepricingAndHandlesUnassignedMechanic() {
+    void cancel_whenNoWorksAreCompleted_skipsRepricingAndHandlesUnassignedMechanic() {
         order.setStatus(OrderStatus.DIAGNOSED);
 
         manager.cancel(ORDER_ID);
@@ -283,7 +309,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void pricingMethodsAggregateWorkAndPartsAndApplyCommercialPolicy() {
+    void getOrderPrices_whenWorksExist_aggregatesCostsAndAppliesCommercialPolicy() {
         Work first = new Work();
         first.setWorkCost(new BigDecimal("30.00"));
         first.setAutoPartsCost(new BigDecimal("12.50"));
@@ -305,7 +331,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void pricingEmptyOrderReturnsZeroAndNonUrgentPolicyInput() {
+    void getOrderPrices_whenOrderIsEmpty_returnsZeroAndNonUrgentPolicyInput() {
         when(pricePolicy.getTotalPrice(any(OrderPriceInfo.class))).thenReturn(BigDecimal.ZERO);
 
         assertEquals(BigDecimal.ZERO, manager.getTotalOrderPrice(ORDER_ID));
@@ -315,7 +341,7 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void pricingRequiresPersistedOrderId() {
+    void getOrderPrices_whenOrderIdIsMissing_rejectsInput() {
         assertThrows(IllegalArgumentException.class, () -> manager.getTotalOrderPrice(null));
         assertThrows(IllegalArgumentException.class, () -> manager.getCommercialOrderPrice(null));
     }

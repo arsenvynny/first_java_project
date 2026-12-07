@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ClientTest {
     @Test
-    void noArgsConstructorInitializesFieldsToNull() {
+    void noArgsConstructor_whenClientCreated_initializesFieldsToNull() {
         Client client = new Client();
 
         assertNull(client.getId());
@@ -17,7 +17,7 @@ class ClientTest {
     }
 
     @Test
-    void allArgsConstructorAccessorsAndFullNameMethodWork() {
+    void allArgsConstructorAccessorsAndGetFullName_whenClientUsed_coverEveryField() {
         Client client = new Client(3L, "Grace", "Hopper");
 
         assertEquals(3L, client.getId());

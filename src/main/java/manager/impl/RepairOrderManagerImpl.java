@@ -7,11 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pricing.OrderPriceInfo;
 import pricing.PricePolicy;
-import service.CarService;
-import service.EventService;
-import service.MechanicService;
-import service.OrderService;
-import service.WorkService;
+import service.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -24,10 +20,23 @@ import java.util.Objects;
 public class RepairOrderManagerImpl implements RepairOrderManager {
     private final PricePolicy pricePolicy;
     private final CarService carService;
+    private final ClientService clientService;
     private final EventService eventService;
     private final MechanicService mechanicService;
     private final OrderService orderService;
     private final WorkService workService;
+
+    @Override
+    public Car createCar(Car car, Long ownerId) {
+        if (ownerId == null) {
+            throw new IllegalArgumentException("A persisted client must be specified as the car owner");
+        }
+        if (car == null) {
+            throw new IllegalArgumentException("Car must be specified");
+        }
+        car.setOwner(clientService.findById(ownerId));
+        return carService.create(car);
+    }
 
     @Override
     public Order createOrder(Long carId, Priority priority) {
@@ -250,4 +259,5 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         }
         return workService.findById(workId);
     }
+
 }

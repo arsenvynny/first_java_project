@@ -19,14 +19,17 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class EventServiceImplTest {
-    @Mock private EventRepository repository;
+    @Mock
+    private EventRepository repository;
     private EventServiceImpl service;
 
     @BeforeEach
-    void setUp() { service = new EventServiceImpl(repository); }
+    void setUp() {
+        service = new EventServiceImpl(repository);
+    }
 
     @Test
-    void recordCreatesTimestampedEvent() {
+    void record_whenInputIsValid_persistsTimestampedEvent() {
         Order order = new Order();
         order.setId(12L);
         LocalDateTime before = LocalDateTime.now();
@@ -44,7 +47,7 @@ class EventServiceImplTest {
     }
 
     @Test
-    void recordRejectsInvalidOrderTypeAndDescription() {
+    void record_whenOrderTypeOrDescriptionIsInvalid_rejectsEvent() {
         assertInvalid(null, EventType.CREATED_ORDER, "valid");
         assertInvalid(new Order(), EventType.CREATED_ORDER, "valid");
         Order order = new Order();
@@ -57,7 +60,7 @@ class EventServiceImplTest {
     }
 
     @Test
-    void findEventAndEventsForOrder() {
+    void findByIdAndFindByOrderId_whenEventsExist_returnsEvents() {
         Event event = new Event();
         when(repository.findById(3L)).thenReturn(Optional.of(event));
         when(repository.findByOrderIdOrderByTimeAscIdAsc(12L)).thenReturn(List.of(event));

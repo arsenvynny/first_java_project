@@ -1,12 +1,6 @@
 package domain.order;
 
-import domain.Car;
-import domain.Event;
-import domain.Mechanic;
-import domain.Order;
-import domain.OrderStatus;
-import domain.Priority;
-import domain.Work;
+import domain.*;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -14,16 +8,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class OrderTest {
     @Test
-    void noArgsConstructorSetsDefaultStatusAndIndependentCollections() {
+    void noArgsConstructor_whenOrdersCreated_setsDefaultsAndIndependentCollections() {
         Order order = new Order();
         Order anotherOrder = new Order();
 
@@ -44,7 +33,7 @@ class OrderTest {
     }
 
     @Test
-    void accessorsCoverEveryField() {
+    void accessors_whenOrderUsed_coverEveryField() {
         Order order = new Order();
         Car car = new Car();
         Mechanic mechanic = new Mechanic();

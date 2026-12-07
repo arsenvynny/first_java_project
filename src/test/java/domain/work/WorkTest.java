@@ -7,15 +7,11 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class WorkTest {
     @Test
-    void noArgsConstructorInitializesFieldsToDefaults() {
+    void noArgsConstructor_whenWorkCreated_initializesDefaultFields() {
         Work work = new Work();
 
         assertNull(work.getId());
@@ -28,7 +24,7 @@ class WorkTest {
     }
 
     @Test
-    void accessorsCoverEveryField() {
+    void accessors_whenWorkUsed_coverEveryField() {
         Work work = new Work();
         Order order = new Order();
         BigDecimal workCost = new BigDecimal("45.00");

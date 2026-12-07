@@ -1,18 +1,17 @@
 package app;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.SpringApplication;
 import org.mockito.MockedStatic;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import org.springframework.boot.SpringApplication;
 
 import java.util.TimeZone;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
 
 class CarServiceDemoTest {
     @Test
-    void mainSetsUtcAndStartsSpringApplication() {
+    void main_whenCalled_setsUtcAndStartsSpringApplication() {
         assertNotNull(new CarServiceDemo());
         TimeZone original = TimeZone.getDefault();
         try (MockedStatic<SpringApplication> springApplication = mockStatic(SpringApplication.class)) {

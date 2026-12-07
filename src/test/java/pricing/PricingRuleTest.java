@@ -23,7 +23,7 @@ class PricingRuleTest {
             "100.01, 100.01",
             "250.50, 250.50"
     })
-    void minimumRuleRaisesPricesBelowMinimumAndPreservesPricesAtOrAboveIt(String input, String expected) {
+    void apply_whenPriceBelowMinimum_raisesItAndPreservesHigherPrices(String input, String expected) {
         BigDecimal result = minimumRule.apply(new BigDecimal(input), info(false));
 
         assertEquals(0, new BigDecimal(expected).compareTo(result));
@@ -35,7 +35,7 @@ class PricingRuleTest {
             "false, 200.00, 30.00, 200.00",
             "true, 0.00, 30.00, 200.00"
     })
-    void urgentRuleAddsTwentyPercentOfWorkPriceOnlyForUrgentOrders(
+    void apply_whenOrderIsUrgent_addsTwentyPercentOfWorkPrice(
             boolean urgent, String workPrice, String partsPrice, String expected) {
         OrderPriceInfo info = new OrderPriceInfo(
                 new BigDecimal(workPrice), new BigDecimal(partsPrice), urgent);
@@ -52,14 +52,14 @@ class PricingRuleTest {
             "125.50, 163.1500",
             "-10, -13.000"
     })
-    void profitRuleAddsThirtyPercentOfTheCurrentPrice(String input, String expected) {
+    void apply_whenProfitRuleUsed_addsThirtyPercentOfCurrentPrice(String input, String expected) {
         BigDecimal result = profitRule.apply(new BigDecimal(input), info(false));
 
         assertEquals(0, new BigDecimal(expected).compareTo(result));
     }
 
     @Test
-    void orderPriceInfoRecordProvidesValueSemantics() {
+    void orderPriceInfo_whenCompared_usesRecordValueSemantics() {
         OrderPriceInfo info = info(true);
         OrderPriceInfo equalInfo = new OrderPriceInfo(new BigDecimal("75.00"), new BigDecimal("24.50"), true);
 

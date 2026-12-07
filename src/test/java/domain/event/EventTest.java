@@ -7,13 +7,11 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.*;
 
 class EventTest {
     @Test
-    void noArgsConstructorInitializesFieldsToNull() {
+    void noArgsConstructor_whenEventCreated_initializesFieldsToNull() {
         Event event = new Event();
 
         assertNull(event.getId());
@@ -24,7 +22,7 @@ class EventTest {
     }
 
     @Test
-    void accessorsCoverEveryField() {
+    void accessors_whenEventUsed_coverEveryField() {
         Event event = new Event();
         Order order = new Order();
         LocalDateTime time = LocalDateTime.of(2026, 1, 2, 3, 4);

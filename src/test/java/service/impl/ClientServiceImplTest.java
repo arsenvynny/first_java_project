@@ -16,14 +16,17 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ClientServiceImplTest {
-    @Mock private ClientRepository repository;
+    @Mock
+    private ClientRepository repository;
     private ClientServiceImpl service;
 
     @BeforeEach
-    void setUp() { service = new ClientServiceImpl(repository); }
+    void setUp() {
+        service = new ClientServiceImpl(repository);
+    }
 
     @Test
-    void createAndUpdatePersistValidClients() {
+    void createAndUpdate_whenClientIsValid_persistsClientAndUpdate() {
         Client fresh = client(null, "Ada", "Lovelace");
         when(repository.save(fresh)).thenReturn(fresh);
         assertSame(fresh, service.create(fresh));
@@ -37,7 +40,7 @@ class ClientServiceImplTest {
     }
 
     @Test
-    void createRejectsPersistedClientAndInvalidFields() {
+    void create_whenClientIdOrFieldsAreInvalid_rejectsClient() {
         assertThrows(IllegalArgumentException.class, () -> service.create(client(1L, "Ada", "Lovelace")));
         assertInvalid(c -> c.setName(null));
         assertInvalid(c -> c.setName(" "));
@@ -50,7 +53,7 @@ class ClientServiceImplTest {
     }
 
     @Test
-    void updateRequiresExistingPersistedClient() {
+    void update_whenClientIsNotPersisted_rejectsUpdate() {
         assertThrows(IllegalArgumentException.class, () -> service.update(client(null, "Ada", "Lovelace")));
         when(repository.existsById(4L)).thenReturn(false);
         assertThrows(IllegalArgumentException.class, () -> service.update(client(4L, "Ada", "Lovelace")));
@@ -58,7 +61,7 @@ class ClientServiceImplTest {
     }
 
     @Test
-    void findAllFindByIdAndDeleteUseRepository() {
+    void findAllFindByIdAndDelete_whenClientsExist_usesRepository() {
         Client client = client(2L, "Ada", "Lovelace");
         when(repository.findById(2L)).thenReturn(Optional.of(client));
         when(repository.findAll()).thenReturn(List.of(client));

@@ -19,14 +19,17 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class WorkServiceImplTest {
-    @Mock private WorkRepository repository;
+    @Mock
+    private WorkRepository repository;
     private WorkServiceImpl service;
 
     @BeforeEach
-    void setUp() { service = new WorkServiceImpl(repository); }
+    void setUp() {
+        service = new WorkServiceImpl(repository);
+    }
 
     @Test
-    void createResetsCompletionAndOrderAndSavesWork() {
+    void create_whenWorkIsValid_resetsCompletionAndOrderAndPersistsWork() {
         Work work = work(null, "Replace belt", "100.00", "25.50");
         work.setCompleted(true);
         work.setOrder(new Order());
@@ -39,7 +42,7 @@ class WorkServiceImplTest {
     }
 
     @Test
-    void createRejectsPersistedOrInvalidWork() {
+    void create_whenWorkIdOrFieldsAreInvalid_rejectsWork() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.create(work(1L, "Valid", "1.00", "2.00")));
         assertInvalid(null);
@@ -62,7 +65,7 @@ class WorkServiceImplTest {
     }
 
     @Test
-    void updateCopiesEditableValuesAndPreservesCompletionAndOrder() {
+    void update_whenWorkExists_updatesEditableValuesAndPreservesState() {
         Work existing = work(4L, "Old", "10.00", "5.00");
         existing.setCompleted(true);
         Order order = new Order();
@@ -83,7 +86,7 @@ class WorkServiceImplTest {
     }
 
     @Test
-    void updateRejectsMissingIdUnknownWorkAndInvalidWork() {
+    void update_whenIdOrWorkIsInvalid_rejectsUpdate() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(work(null, "Valid", "1.00", "2.00")));
         when(repository.findById(9L)).thenReturn(Optional.empty());
@@ -96,7 +99,7 @@ class WorkServiceImplTest {
     }
 
     @Test
-    void findAllFindByIdAndDeleteUseRepository() {
+    void findAllFindByIdAndDelete_whenWorkExists_usesRepository() {
         Work work = work(2L, "Repair", "10.00", "5.00");
         when(repository.findById(2L)).thenReturn(Optional.of(work));
         when(repository.findAll()).thenReturn(List.of(work));

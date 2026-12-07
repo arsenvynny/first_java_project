@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import repository.CarRepository;
-import repository.ClientRepository;
 import service.CarService;
 
 import java.util.List;
@@ -15,7 +14,6 @@ import java.util.List;
 @Transactional
 public class CarServiceImpl implements CarService {
     private final CarRepository carRepository;
-    private final ClientRepository clientRepository;
 
     @Override
     public Car create(Car car) {
@@ -23,9 +21,6 @@ public class CarServiceImpl implements CarService {
         if (car.getId() != null) {
             throw new IllegalArgumentException("A new car must not already have an id");
         }
-        car.setOwner(clientRepository.findById(car.getOwner().getId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Client with id " + car.getOwner().getId() + " does not exist")));
         return carRepository.save(car);
     }
 
@@ -48,9 +43,6 @@ public class CarServiceImpl implements CarService {
         if (car.getId() == null || !carRepository.existsById(car.getId())) {
             throw new IllegalArgumentException("A persisted car must be specified for update");
         }
-        car.setOwner(clientRepository.findById(car.getOwner().getId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Client with id " + car.getOwner().getId() + " does not exist")));
         return carRepository.save(car);
     }
 

@@ -18,14 +18,17 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class MechanicServiceImplTest {
-    @Mock private MechanicRepository repository;
+    @Mock
+    private MechanicRepository repository;
     private MechanicServiceImpl service;
 
     @BeforeEach
-    void setUp() { service = new MechanicServiceImpl(repository); }
+    void setUp() {
+        service = new MechanicServiceImpl(repository);
+    }
 
     @Test
-    void createMarksMechanicAvailable() {
+    void create_whenMechanicIsValid_marksItAvailable() {
         Mechanic mechanic = mechanic(null, "Alex", Specialization.ENGINE_REPAIR);
         mechanic.setAvailable(false);
         when(repository.save(mechanic)).thenReturn(mechanic);
@@ -35,7 +38,7 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void updateCopiesEditableFieldsButPreservesAvailability() {
+    void update_whenMechanicExists_updatesEditableFieldsAndPreservesAvailability() {
         Mechanic existing = mechanic(6L, "Old", Specialization.ENGINE_REPAIR);
         existing.setAvailable(false);
         Mechanic changes = mechanic(6L, "New", Specialization.ELECTRICIAN);
@@ -50,7 +53,7 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void createRejectsIdAndInvalidMechanics() {
+    void create_whenMechanicIdOrFieldsAreInvalid_rejectsMechanic() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.create(mechanic(1L, "Alex", Specialization.ENGINE_REPAIR)));
         assertInvalid(null);
@@ -73,7 +76,7 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void updateRejectsMissingIdAndUnknownMechanic() {
+    void update_whenIdIsMissingOrMechanicUnknown_rejectsUpdate() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(mechanic(null, "Alex", Specialization.ENGINE_REPAIR)));
         when(repository.findById(9L)).thenReturn(Optional.empty());
@@ -83,7 +86,7 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void readsAndDeletesMechanics() {
+    void findAllFindByIdAndDelete_whenMechanicsExist_usesRepository() {
         Mechanic mechanic = mechanic(2L, "Alex", Specialization.CHASSIS);
         when(repository.findById(2L)).thenReturn(Optional.of(mechanic));
         when(repository.findAll()).thenReturn(List.of(mechanic));

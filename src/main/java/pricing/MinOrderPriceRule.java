@@ -1,7 +1,7 @@
 package pricing;
 
-import org.springframework.stereotype.Component;
 import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 
@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 @Order(1)
 public class MinOrderPriceRule implements PricingRule {
     private static final BigDecimal MIN_ORDER_PRICE = new BigDecimal("100.00");
+
     @Override
     public BigDecimal apply(BigDecimal currentPrice, OrderPriceInfo info) {
         if (currentPrice.compareTo(MIN_ORDER_PRICE) < 0) {

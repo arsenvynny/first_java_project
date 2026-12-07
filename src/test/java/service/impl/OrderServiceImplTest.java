@@ -1,18 +1,12 @@
 package service.impl;
 
-import domain.Car;
-import domain.Mechanic;
-import domain.Order;
-import domain.OrderStatus;
-import domain.Priority;
-import domain.Work;
+import domain.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import repository.CarRepository;
-import repository.RepairOrderRepository;
+import repository.OrderRepository;
 import repository.WorkRepository;
 
 import java.util.ArrayList;
@@ -24,24 +18,25 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceImplTest {
-    @Mock private RepairOrderRepository orders;
-    @Mock private CarRepository cars;
-    @Mock private WorkRepository works;
+    @Mock
+    private OrderRepository orders;
+    @Mock
+    private WorkRepository works;
     private OrderServiceImpl service;
 
     @BeforeEach
-    void setUp() { service = new OrderServiceImpl(orders, cars, works); }
+    void setUp() {
+        service = new OrderServiceImpl(orders, works);
+    }
 
     @Test
-    void createResolvesCarInitializesStatusAndWorks() {
-        Car car = car(3L);
+    void create_whenOrderHasPersistedCarReference_initializesAndPersistsOrder() {
         Order order = order(null, car(3L), Priority.URGED);
         order.setWorks(null);
-        when(cars.findById(3L)).thenReturn(Optional.of(car));
         when(orders.save(order)).thenReturn(order);
 
         assertSame(order, service.create(order));
-        assertSame(car, order.getCar());
+        assertEquals(3L, order.getCar().getId());
         assertEquals(OrderStatus.CREATED, order.getStatus());
         assertNotNull(order.getWorks());
         assertTrue(order.getWorks().isEmpty());
@@ -49,10 +44,8 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void createAllowsAnEmptyWorkList() {
-        Car car = car(3L);
+    void create_whenWorkListIsEmpty_persistsOrder() {
         Order order = order(null, car(3L), Priority.NORMAL);
-        when(cars.findById(3L)).thenReturn(Optional.of(car));
         when(orders.save(order)).thenReturn(order);
 
         assertSame(order, service.create(order));
@@ -61,7 +54,7 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void createRejectsPersistedOrdersMechanicsWorksAndMissingCar() {
+    void create_whenOrderAlreadyHasIdMechanicOrWorks_rejectsOrder() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.create(order(1L, car(3L), Priority.NORMAL)));
 
@@ -73,14 +66,11 @@ class OrderServiceImplTest {
         withWorks.setWorks(List.of(new Work()));
         assertThrows(IllegalArgumentException.class, () -> service.create(withWorks));
 
-        when(cars.findById(3L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class,
-                () -> service.create(order(null, car(3L), Priority.NORMAL)));
         verify(orders, never()).save(any());
     }
 
     @Test
-    void createAndUpdateValidateRequiredFields() {
+    void createAndUpdate_whenRequiredFieldsAreMissing_rejectInput() {
         assertThrows(IllegalArgumentException.class, () -> service.create(null));
         assertInvalid(order(null, null, Priority.NORMAL));
         assertInvalid(order(null, new Car(), Priority.NORMAL));
@@ -88,13 +78,12 @@ class OrderServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.update(null));
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(order(null, car(3L), Priority.NORMAL)));
-        verifyNoInteractions(orders, cars, works);
+        verifyNoInteractions(orders, works);
     }
 
     @Test
-    void updateChangesOnlyCarAndPriority() {
+    void update_whenOrderExists_changesCarReferenceAndPriority() {
         Car oldCar = car(1L);
-        Car newCar = car(2L);
         Order existing = order(9L, oldCar, Priority.NORMAL);
         existing.setStatus(OrderStatus.APPROVED);
         Mechanic assigned = new Mechanic();
@@ -103,11 +92,10 @@ class OrderServiceImplTest {
         existing.setWorks(new ArrayList<>(List.of(existingWork)));
         Order changes = order(9L, car(2L), Priority.URGED);
         when(orders.findById(9L)).thenReturn(Optional.of(existing));
-        when(cars.findById(2L)).thenReturn(Optional.of(newCar));
         when(orders.save(existing)).thenReturn(existing);
 
         assertSame(existing, service.update(changes));
-        assertSame(newCar, existing.getCar());
+        assertSame(changes.getCar(), existing.getCar());
         assertEquals(Priority.URGED, existing.getPriority());
         assertEquals(OrderStatus.APPROVED, existing.getStatus());
         assertSame(assigned, existing.getMechanic());
@@ -116,21 +104,16 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void updateRejectsMissingOrderOrCar() {
+    void update_whenOrderOrCarIsMissing_rejectsUpdate() {
         when(orders.findById(9L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(order(9L, car(2L), Priority.NORMAL)));
 
-        Order existing = order(10L, car(1L), Priority.NORMAL);
-        when(orders.findById(10L)).thenReturn(Optional.of(existing));
-        when(cars.findById(2L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(order(10L, car(2L), Priority.NORMAL)));
         verify(orders, never()).save(any());
     }
 
     @Test
-    void findAllAndDeleteDetachWorksBeforeDeletingOrder() {
+    void findByIdFindAllAndDelete_whenOrderHasWorks_detachesWorksBeforeDeleting() {
         Order order = order(5L, car(1L), Priority.NORMAL);
         Work first = new Work();
         first.setOrder(order);
@@ -151,7 +134,7 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void deleteAlsoHandlesOrdersWithoutWorksAndMissingOrders() {
+    void delete_whenOrderHasNoWorksOrIsMissing_handlesBothCases() {
         Order order = order(7L, car(1L), Priority.NORMAL);
         order.setWorks(new ArrayList<>());
         when(orders.findById(7L)).thenReturn(Optional.of(order));

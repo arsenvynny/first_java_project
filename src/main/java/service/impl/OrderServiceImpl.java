@@ -1,13 +1,11 @@
 package service.impl;
 
-import domain.Car;
 import domain.Order;
 import domain.OrderStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import repository.CarRepository;
-import repository.RepairOrderRepository;
+import repository.OrderRepository;
 import repository.WorkRepository;
 import service.OrderService;
 
@@ -18,8 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Transactional
 public class OrderServiceImpl implements OrderService {
-    private final RepairOrderRepository orderRepository;
-    private final CarRepository carRepository;
+    private final OrderRepository orderRepository;
     private final WorkRepository workRepository;
 
     @Override
@@ -35,7 +32,6 @@ public class OrderServiceImpl implements OrderService {
             throw new IllegalArgumentException("Add work items through the repair service after diagnosis");
         }
 
-        order.setCar(findCar(order.getCar()));
         order.setStatus(OrderStatus.CREATED);
         order.setWorks(new ArrayList<>());
 
@@ -50,7 +46,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         Order existing = findById(order.getId());
-        existing.setCar(findCar(order.getCar()));
+        existing.setCar(order.getCar());
         existing.setPriority(order.getPriority());
         return orderRepository.save(existing);
     }
@@ -76,6 +72,11 @@ public class OrderServiceImpl implements OrderService {
         orderRepository.delete(order);
     }
 
+    @Override
+    public Order save(Order order) {
+        return orderRepository.save(order);
+    }
+
     private void validate(Order order) {
         if (order == null) {
             throw new IllegalArgumentException("Order must be specified");
@@ -86,11 +87,6 @@ public class OrderServiceImpl implements OrderService {
         if (order.getPriority() == null) {
             throw new IllegalArgumentException("Order priority must be specified");
         }
-    }
-
-    private Car findCar(Car car) {
-        return carRepository.findById(car.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Car with id " + car.getId() + " does not exist"));
     }
 
 }
