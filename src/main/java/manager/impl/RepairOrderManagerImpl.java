@@ -182,15 +182,17 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         List<Work> completedWorks = order.getWorks().stream()
                 .filter(Work::isCompleted)
                 .toList();
-        if (!completedWorks.isEmpty()) {
-            order.getWorks().stream()
-                    .filter(work -> !work.isCompleted())
-                    .toList()
-                    .forEach(work -> {
-                        order.getWorks().remove(work);
-                        work.setOrder(null);
-                        workService.delete(work.getId());
-                    });
+        order.getWorks().stream()
+                .filter(work -> !work.isCompleted())
+                .toList()
+                .forEach(work -> {
+                    order.getWorks().remove(work);
+                    work.setOrder(null);
+                    workService.delete(work.getId());
+                });
+        if (completedWorks.isEmpty()) {
+            order.setFinalCost(BigDecimal.ZERO);
+        } else {
             order.setFinalCost(getCommercialOrderPrice(order, completedWorks));
         }
 

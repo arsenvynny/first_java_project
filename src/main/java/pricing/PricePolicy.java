@@ -4,6 +4,7 @@ package pricing;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 @Component
@@ -21,6 +22,6 @@ public class PricePolicy {
                 .reduce((first, second) ->
                         (price, orderInfo) -> second.apply(first.apply(price, orderInfo), orderInfo))
                 .orElse((price, orderInfo) -> price);
-        return combinedRule.apply(totalPrice, info);
+        return combinedRule.apply(totalPrice, info).setScale(2, RoundingMode.HALF_UP);
     }
 }

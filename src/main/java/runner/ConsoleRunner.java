@@ -193,7 +193,7 @@ public class ConsoleRunner implements CommandLineRunner {
     private void runAction(Runnable action) {
         try {
             action.run();
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
             System.out.println("Action failed: " + e.getMessage());
         }
     }

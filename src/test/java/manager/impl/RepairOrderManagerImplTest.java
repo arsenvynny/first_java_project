@@ -298,12 +298,18 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void cancel_whenNoWorksAreCompleted_skipsRepricingAndHandlesUnassignedMechanic() {
+    void cancel_whenNoWorksAreCompleted_deletesWorksAndSetsZeroCost() {
         order.setStatus(OrderStatus.DIAGNOSED);
+        Work pending = new Work();
+        pending.setId(31L);
+        order.getWorks().add(pending);
 
         manager.cancel(ORDER_ID);
 
         assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        assertTrue(order.getWorks().isEmpty());
+        verify(workService).delete(31L);
+        assertEquals(BigDecimal.ZERO, order.getFinalCost());
         verifyNoInteractions(pricePolicy);
         verify(eventService).record(order, EventType.CANCELLED_ORDER, "Repair order cancelled");
     }
