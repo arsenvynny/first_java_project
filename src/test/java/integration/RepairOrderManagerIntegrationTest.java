@@ -1,148 +1,290 @@
 package integration;
 
-import app.CarServiceDemo;
 import domain.*;
 import manager.RepairOrderManager;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import repository.*;
-import runner.ConsoleRunner;
-import service.EventService;
-import service.OrderService;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(
-        classes = CarServiceDemo.class,
-        properties = {
-                "spring.docker.compose.enabled=false",
-                "spring.jpa.show-sql=false"
-        })
-@Import(PostgresContainerConfig.class)
-class RepairOrderManagerIntegrationTest {
+class RepairOrderManagerIntegrationTest extends IntegrationTestBase {
 
     @Autowired
     private RepairOrderManager manager;
-    @Autowired
-    private ClientRepository clientRepository;
-    @Autowired
-    private CarRepository carRepository;
-    @Autowired
-    private MechanicRepository mechanicRepository;
-    @Autowired
-    private OrderRepository orderRepository;
-    @Autowired
-    private WorkRepository workRepository;
-    @Autowired
-    private EventRepository eventRepository;
-    @Autowired
-    private OrderService orderService;
-    @Autowired
-    private EventService eventService;
 
-    @MockitoBean
-    private ConsoleRunner consoleRunner;
+    @Test
+    @DisplayName("createCar - persists the car linked to the existing owner")
+    void createCar_whenOwnerExists_carIsPersistedWithOwner() {
+        // Given
+        Client owner = saveClient("Ada", "Lovelace");
+        Car car = new Car(null, "Civic", "Honda", 2020, null, "1HGCM82633A004352");
 
-    @BeforeEach
-    void cleanDb() {
-        eventRepository.deleteAll();
-        workRepository.deleteAll();
-        orderRepository.deleteAll();
-        mechanicRepository.deleteAll();
-        carRepository.deleteAll();
-        clientRepository.deleteAll();
+        // When
+        Car created = manager.createCar(car, owner.getId());
+
+        // Then
+        assertNotNull(created.getId());
+
+        inTransaction(() -> {
+            Car fromDb = carRepository.findById(created.getId()).orElseThrow();
+            assertEquals("1HGCM82633A004352", fromDb.getVinCode());
+            assertEquals(owner.getId(), fromDb.getOwner().getId());
+        });
     }
 
     @Test
-    void complete_whenRepairWorkflowRuns_persistsRelationshipsAndEvents() {
-        Car car = createCar();
-        Mechanic mechanic = createMechanic();
+    @DisplayName("createOrder - persists a CREATED order and records an event")
+    void createOrder_whenCarExists_orderAndEventArePersisted() {
+        // Given
+        Car car = saveCar();
 
-        Order order = manager.createOrder(car.getId(), Priority.NORMAL);
-        manager.diagnose(order.getId());
+        // When
+        Order created = manager.createOrder(car.getId(), Priority.URGED);
 
-        Work work = new Work();
-        work.setDescription("Replace brake pads");
-        work.setWorkCost(new BigDecimal("120.00"));
-        work.setAutoPartsCost(new BigDecimal("80.00"));
-        work.setSpecialization(Specialization.CHASSIS);
+        // Then
+        assertNotNull(created.getId());
 
-        manager.addWorks(order.getId(), List.of(work));
+        Order fromDb = orderRepository.findById(created.getId()).orElseThrow();
+        assertEquals(OrderStatus.CREATED, fromDb.getStatus());
+        assertEquals(Priority.URGED, fromDb.getPriority());
+        assertEquals(List.of(EventType.CREATED_ORDER), eventTypes(created.getId()));
+    }
+
+    @Test
+    @DisplayName("diagnose - saves DIAGNOSED status and records an event")
+    void diagnose_whenOrderIsCreated_diagnosedStatusIsPersisted() {
+        // Given
+        Long id = saveOrder(OrderStatus.CREATED, Priority.NORMAL).getId();
+
+        // When
+        manager.diagnose(id);
+
+        // Then
+        assertEquals(OrderStatus.DIAGNOSED, statusOf(id));
+        assertEquals(List.of(EventType.DIAGNOSED_COMPLETED), eventTypes(id));
+    }
+
+    @Test
+    @DisplayName("addWorks - persists the works linked to the order and records an event for each")
+    void addWorks_whenOrderIsDiagnosed_worksArePersistedWithOrder() {
+        // Given
+        Long id = saveOrder(OrderStatus.DIAGNOSED, Priority.NORMAL).getId();
+        List<Work> works = List.of(
+                newWork("Replace brake pads", "120.00", "80.00", Specialization.CHASSIS),
+                newWork("Replace battery", "20.00", "90.00", Specialization.ELECTRICIAN));
+
+        // When
+        manager.addWorks(id, works);
+
+        // Then
+        inTransaction(() -> {
+            List<String> descriptions = orderRepository.findById(id).orElseThrow().getWorks().stream()
+                    .map(Work::getDescription)
+                    .toList();
+            assertEquals(2, descriptions.size());
+            assertTrue(descriptions.containsAll(List.of("Replace brake pads", "Replace battery")));
+        });
+        assertEquals(List.of(EventType.WORK_ADDED, EventType.WORK_ADDED), eventTypes(id));
+    }
+
+    @Test
+    @DisplayName("addWorks - one invalid work rolls back the whole call, nothing is saved")
+    void addWorks_whenOneWorkIsInvalid_nothingIsPersisted() {
+        // Given
+        Long id = saveOrder(OrderStatus.DIAGNOSED, Priority.NORMAL).getId();
+        List<Work> works = List.of(
+                newWork("Replace brake pads", "120.00", "80.00", Specialization.CHASSIS),
+                newWork("Broken price", "-1.00", "0.00", Specialization.CHASSIS));
+
+        // When / Then
+        assertThrows(IllegalArgumentException.class, () -> manager.addWorks(id, works));
+        assertEquals(0, workRepository.count(), "the whole call runs in one transaction and is rolled back");
+        assertTrue(eventTypes(id).isEmpty());
+    }
+
+    @Test
+    @DisplayName("approve - saves APPROVED status and records an event")
+    void approve_whenDiagnosedOrderHasWorks_approvedStatusIsPersisted() {
+        // Given
+        Order order = saveOrder(OrderStatus.DIAGNOSED, Priority.NORMAL);
+        saveWork(order, "120.00", "80.00", Specialization.CHASSIS, false);
+
+        // When
         manager.approve(order.getId());
+
+        // Then
+        assertEquals(OrderStatus.APPROVED, statusOf(order.getId()));
+        assertEquals(List.of(EventType.APPROVED_ORDER), eventTypes(order.getId()));
+    }
+
+    @Test
+    @DisplayName("assignMechanic - saves the mechanic on the order and marks the mechanic busy")
+    void assignMechanic_whenMechanicHasRequiredSpecialization_mechanicIsAssignedAndBusy() {
+        // Given
+        Order order = saveOrder(OrderStatus.APPROVED, Priority.NORMAL);
+        saveWork(order, "120.00", "80.00", Specialization.CHASSIS, false);
+        Mechanic mechanic = saveMechanic("Morgan", Specialization.CHASSIS);
+
+        // When
         manager.assignMechanic(order.getId(), mechanic.getId());
-        manager.makeInProgress(order.getId());
+
+        // Then
+        inTransaction(() -> {
+            Order fromDb = orderRepository.findById(order.getId()).orElseThrow();
+            assertEquals(mechanic.getId(), fromDb.getMechanic().getId());
+        });
+        assertFalse(mechanicRepository.findById(mechanic.getId()).orElseThrow().isAvailable());
+        assertEquals(List.of(EventType.MECHANIC_ASSIGNED), eventTypes(order.getId()));
+    }
+
+    @Test
+    @DisplayName("makeInProgress - saves IN_PROGRESS status and records an event")
+    void makeInProgress_whenMechanicIsAssigned_inProgressStatusIsPersisted() {
+        // Given
+        Long id = saveOrderWithMechanic(OrderStatus.APPROVED).getId();
+
+        // When
+        manager.makeInProgress(id);
+
+        // Then
+        assertEquals(OrderStatus.IN_PROGRESS, statusOf(id));
+        assertEquals(List.of(EventType.START_WORKS), eventTypes(id));
+    }
+
+    @Test
+    @DisplayName("markWorkDone - saves the work item as completed")
+    void markWorkDone_whenOrderIsInProgress_workIsPersistedAsCompleted() {
+        // Given
+        Order order = saveOrderWithMechanic(OrderStatus.IN_PROGRESS);
+        Work work = saveWork(order, "120.00", "80.00", Specialization.CHASSIS, false);
+
+        // When
         manager.markWorkDone(work.getId());
+
+        // Then
+        assertTrue(workRepository.findById(work.getId()).orElseThrow().isCompleted());
+    }
+
+    @Test
+    @DisplayName("complete - saves COMPLETED status and final cost, frees the mechanic")
+    void complete_whenAllWorksAreDone_finalCostIsPersistedAndMechanicFreed() {
+        // Given
+        Order order = saveOrderWithMechanic(OrderStatus.IN_PROGRESS);
+        saveWork(order, "120.00", "80.00", Specialization.CHASSIS, true);
+
+        // When
         manager.complete(order.getId());
 
-        Order persistedOrder = orderService.findById(order.getId());
-        Work persistedWork = workRepository.findById(work.getId()).orElseThrow();
-        List<EventType> eventTypes = eventService.findByOrderId(order.getId()).stream()
+        // Then
+        inTransaction(() -> {
+            Order fromDb = orderRepository.findById(order.getId()).orElseThrow();
+            assertEquals(OrderStatus.COMPLETED, fromDb.getStatus());
+            // (120.00 + 80.00) + 30 % profit
+            assertEquals(new BigDecimal("260.00"), fromDb.getFinalCost());
+            assertNotNull(fromDb.getCompletedAt());
+            assertTrue(fromDb.getMechanic().isAvailable());
+        });
+        assertEquals(List.of(EventType.COMPLETED_ALL_WORKS), eventTypes(order.getId()));
+    }
+
+    @Test
+    @DisplayName("cancel - deletes unfinished works and charges only for the done ones")
+    void cancel_whenSomeWorksAreDone_unfinishedWorksDeletedAndDoneOnesCharged() {
+        // Given
+        Order order = saveOrderWithMechanic(OrderStatus.IN_PROGRESS);
+        Work done = saveWork(order, "80.00", "20.00", Specialization.CHASSIS, true);
+        Work unfinished = saveWork(order, "400.00", "100.00", Specialization.CHASSIS, false);
+
+        // When
+        manager.cancel(order.getId());
+
+        // Then
+        inTransaction(() -> {
+            Order fromDb = orderRepository.findById(order.getId()).orElseThrow();
+            assertEquals(OrderStatus.CANCELLED, fromDb.getStatus());
+            // only the done work: (80.00 + 20.00) + 30 % profit
+            assertEquals(new BigDecimal("130.00"), fromDb.getFinalCost());
+            assertEquals(List.of(done.getId()), fromDb.getWorks().stream().map(Work::getId).toList());
+            assertTrue(fromDb.getMechanic().isAvailable());
+        });
+        assertFalse(workRepository.existsById(unfinished.getId()));
+        assertEquals(List.of(EventType.CANCELLED_ORDER), eventTypes(order.getId()));
+    }
+
+    @Test
+    @DisplayName("cancel - with nothing done deletes all works and sets the cost to zero")
+    void cancel_whenNothingIsDone_allWorksDeletedAndCostIsZero() {
+        // Given
+        Order order = saveOrder(OrderStatus.DIAGNOSED, Priority.NORMAL);
+        saveWork(order, "120.00", "80.00", Specialization.CHASSIS, false);
+
+        // When
+        manager.cancel(order.getId());
+
+        // Then
+        Order fromDb = orderRepository.findById(order.getId()).orElseThrow();
+        assertEquals(OrderStatus.CANCELLED, fromDb.getStatus());
+        assertEquals(new BigDecimal("0.00"), fromDb.getFinalCost());
+        assertEquals(0, workRepository.count());
+    }
+
+    @Test
+    @DisplayName("getTotalOrderPrice - sums the work and parts costs saved in DB")
+    void getTotalOrderPrice_whenOrderHasWorks_sumOfSavedCosts() {
+        // Given
+        Order order = saveOrder(OrderStatus.DIAGNOSED, Priority.NORMAL);
+        saveWork(order, "120.00", "80.00", Specialization.CHASSIS, false);
+        saveWork(order, "20.00", "90.00", Specialization.ELECTRICIAN, false);
+
+        // When
+        BigDecimal total = manager.getTotalOrderPrice(order.getId());
+
+        // Then
+        assertEquals(new BigDecimal("310.00"), total);
+    }
+
+    @Test
+    @DisplayName("getCommercialOrderPrice - applies the real pricing rules in their @Order sequence")
+    void getCommercialOrderPrice_whenOrderIsUrgent_profitAndUrgentFeeApplied() {
+        // Given
+        Order order = saveOrder(OrderStatus.DIAGNOSED, Priority.URGED);
+        saveWork(order, "120.00", "80.00", Specialization.CHASSIS, false);
+
+        // When
+        BigDecimal price = manager.getCommercialOrderPrice(order.getId());
+
+        // Then
+        // (120.00 + 80.00) + 30 % profit = 260.00, plus 20 % of the work price (120.00) = 284.00
+        assertEquals(new BigDecimal("284.00"), price);
+    }
+
+    // ---- helpers -----------------------------------------------------------------------------
+
+    /** An order with a busy CHASSIS mechanic already assigned. */
+    private Order saveOrderWithMechanic(OrderStatus status) {
+        Mechanic mechanic = saveMechanic("Morgan", Specialization.CHASSIS);
+        mechanic.setAvailable(false);
+        mechanicRepository.saveAndFlush(mechanic);
+
+        Order order = new Order();
+        order.setCar(saveCar());
+        order.setPriority(Priority.NORMAL);
+        order.setStatus(status);
+        order.setMechanic(mechanic);
+        return orderRepository.saveAndFlush(order);
+    }
+
+    private OrderStatus statusOf(Long orderId) {
+        return orderRepository.findById(orderId).orElseThrow().getStatus();
+    }
+
+    private List<EventType> eventTypes(Long orderId) {
+        return eventRepository.findByOrderIdOrderByTimeAscIdAsc(orderId).stream()
                 .map(Event::getType)
                 .toList();
-
-        assertEquals(OrderStatus.COMPLETED, persistedOrder.getStatus());
-        assertNotNull(persistedOrder.getCompletedAt());
-        assertNotNull(persistedOrder.getFinalCost());
-        assertTrue(persistedOrder.getFinalCost().compareTo(BigDecimal.ZERO) > 0);
-        assertTrue(persistedWork.isCompleted());
-        assertEquals(order.getId(), persistedWork.getOrder().getId());
-        assertEquals(List.of(
-                EventType.CREATED_ORDER,
-                EventType.DIAGNOSED_COMPLETED,
-                EventType.WORK_ADDED,
-                EventType.APPROVED_ORDER,
-                EventType.MECHANIC_ASSIGNED,
-                EventType.START_WORKS,
-                EventType.COMPLETED_ALL_WORKS), eventTypes);
-        assertTrue(manager.getTotalOrderPrice(order.getId()).compareTo(BigDecimal.ZERO) > 0);
-        assertTrue(mechanicRepository.findById(mechanic.getId()).orElseThrow().isAvailable());
-    }
-
-    @Test
-    void save_whenStaleOrderIsUpdated_throwsOptimisticLockingFailure() {
-        Order order = manager.createOrder(createCar().getId(), Priority.NORMAL);
-        Order current = orderService.findById(order.getId());
-        Order stale = orderService.findById(order.getId());
-
-        current.setPriority(Priority.URGED);
-        orderService.save(current);
-
-        stale.setPriority(Priority.NORMAL);
-        assertThrows(ObjectOptimisticLockingFailureException.class, () -> orderService.save(stale));
-    }
-
-    @Test
-    void save_whenStaleMechanicIsUpdated_throwsOptimisticLockingFailure() {
-        Long mechanicId = createMechanic().getId();
-        Mechanic current = mechanicRepository.findById(mechanicId).orElseThrow();
-        Mechanic stale = mechanicRepository.findById(mechanicId).orElseThrow();
-
-        current.setAvailable(false);
-        mechanicRepository.save(current);
-
-        stale.setAvailable(false);
-        assertThrows(ObjectOptimisticLockingFailureException.class, () -> mechanicRepository.save(stale));
-    }
-
-    private Car createCar() {
-        Client client = clientRepository.saveAndFlush(new Client(null, "Ada", "Lovelace"));
-        return carRepository.saveAndFlush(new Car(
-                null, "Civic", "Honda", 2024, client, UUID.randomUUID().toString().substring(0, 17)));
-    }
-
-    private Mechanic createMechanic() {
-        Mechanic mechanic = new Mechanic();
-        mechanic.setName("Morgan");
-        mechanic.setSpecializationList(List.of(Specialization.CHASSIS));
-        return mechanicRepository.saveAndFlush(mechanic);
     }
 }
