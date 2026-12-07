@@ -120,6 +120,19 @@ class RepairOrderManagerIntegrationTest {
         assertThrows(ObjectOptimisticLockingFailureException.class, () -> orderService.save(stale));
     }
 
+    @Test
+    void save_whenStaleMechanicIsUpdated_throwsOptimisticLockingFailure() {
+        Long mechanicId = createMechanic().getId();
+        Mechanic current = mechanicRepository.findById(mechanicId).orElseThrow();
+        Mechanic stale = mechanicRepository.findById(mechanicId).orElseThrow();
+
+        current.setAvailable(false);
+        mechanicRepository.save(current);
+
+        stale.setAvailable(false);
+        assertThrows(ObjectOptimisticLockingFailureException.class, () -> mechanicRepository.save(stale));
+    }
+
     private Car createCar() {
         Client client = clientRepository.saveAndFlush(new Client(null, "Ada", "Lovelace"));
         return carRepository.saveAndFlush(new Car(

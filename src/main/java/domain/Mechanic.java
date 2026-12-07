@@ -29,4 +29,8 @@ public class Mechanic {
     @Column(name = "specialization", nullable = false, length = 30)
     @Enumerated(EnumType.STRING)
     private List<Specialization> specializationList = new ArrayList<>();
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 }
