@@ -17,6 +17,7 @@ public class ClientServiceImpl implements ClientService {
 
     @Override
     public Client create(Client client) {
+        stripNames(client);
         validate(client);
         if (client.getId() != null) {
             throw new IllegalArgumentException("A new client must not already have an id");
@@ -39,6 +40,7 @@ public class ClientServiceImpl implements ClientService {
 
     @Override
     public Client update(Client client) {
+        stripNames(client);
         validate(client);
         if (client.getId() == null || !repository.existsById(client.getId())) {
             throw new IllegalArgumentException("A persisted client must be specified for update");
@@ -49,6 +51,18 @@ public class ClientServiceImpl implements ClientService {
     @Override
     public void delete(Long id) {
         repository.delete(findById(id));
+    }
+
+    /** Removes spaces around the name and surname before they are checked and saved. */
+    private static void stripNames(Client client) {
+        if (client != null) {
+            client.setName(strip(client.getName()));
+            client.setSurName(strip(client.getSurName()));
+        }
+    }
+
+    private static String strip(String value) {
+        return value == null ? null : value.strip();
     }
 
     private void validate(Client client) {

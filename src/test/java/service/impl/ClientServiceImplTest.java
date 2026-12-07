@@ -75,6 +75,32 @@ class ClientServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
     }
 
+    @Test
+    void createAndUpdate_whenNamesHaveSurroundingSpaces_stripsThem() {
+        Client fresh = client(null, "   Ada  ", "  Lovelace ");
+        when(repository.save(fresh)).thenReturn(fresh);
+        service.create(fresh);
+        assertEquals("Ada", fresh.getName());
+        assertEquals("Lovelace", fresh.getSurName());
+
+        Client update = client(5L, " Grace ", " Hopper ");
+        when(repository.existsById(5L)).thenReturn(true);
+        when(repository.save(update)).thenReturn(update);
+        service.update(update);
+        assertEquals("Grace", update.getName());
+        assertEquals("Hopper", update.getSurName());
+    }
+
+    @Test
+    void create_whenNameIsLongOnlyBecauseOfSpaces_acceptsStrippedName() {
+        Client client = client(null, "  " + "n".repeat(30) + "  ", "Lovelace");
+        when(repository.save(client)).thenReturn(client);
+
+        service.create(client);
+
+        assertEquals("n".repeat(30), client.getName());
+    }
+
     private void assertInvalid(java.util.function.Consumer<Client> mutation) {
         Client client = client(null, "Ada", "Lovelace");
         mutation.accept(client);

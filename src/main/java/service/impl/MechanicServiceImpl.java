@@ -17,6 +17,7 @@ public class MechanicServiceImpl implements MechanicService {
 
     @Override
     public Mechanic create(Mechanic mechanic) {
+        stripName(mechanic);
         validate(mechanic);
         if (mechanic.getId() != null) {
             throw new IllegalArgumentException("A new mechanic must not already have an id");
@@ -27,6 +28,7 @@ public class MechanicServiceImpl implements MechanicService {
 
     @Override
     public Mechanic update(Mechanic mechanic) {
+        stripName(mechanic);
         validate(mechanic);
         if (mechanic.getId() == null) {
             throw new IllegalArgumentException("A persisted mechanic must be specified for update");
@@ -53,6 +55,13 @@ public class MechanicServiceImpl implements MechanicService {
     @Override
     public void delete(Long id) {
         repository.delete(findById(id));
+    }
+
+    /** Removes spaces around the name before it is checked and saved. */
+    private static void stripName(Mechanic mechanic) {
+        if (mechanic != null && mechanic.getName() != null) {
+            mechanic.setName(mechanic.getName().strip());
+        }
     }
 
     private void validate(Mechanic mechanic) {

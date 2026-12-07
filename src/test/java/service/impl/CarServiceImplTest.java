@@ -98,6 +98,22 @@ class CarServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.delete(9L));
     }
 
+    @Test
+    void createAndUpdate_whenMakeAndModelHaveSurroundingSpaces_stripsThem() {
+        Car fresh = new Car(null, "  Civic ", " Honda  ", 2020, client(7L), "12345678901234567");
+        when(cars.save(fresh)).thenReturn(fresh);
+        service.create(fresh);
+        assertEquals("Civic", fresh.getModel());
+        assertEquals("Honda", fresh.getMark());
+
+        Car update = new Car(3L, " Accord ", " Honda ", 2021, client(7L), "12345678901234567");
+        when(cars.existsById(3L)).thenReturn(true);
+        when(cars.save(update)).thenReturn(update);
+        service.update(update);
+        assertEquals("Accord", update.getModel());
+        assertEquals("Honda", update.getMark());
+    }
+
     private void assertInvalid(Car car, java.util.function.Consumer<Car> mutation) {
         if (car != null) mutation.accept(car);
         assertThrows(IllegalArgumentException.class, () -> service.create(car));

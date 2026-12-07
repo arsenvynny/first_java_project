@@ -100,6 +100,20 @@ class MechanicServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
     }
 
+    @Test
+    void createAndUpdate_whenNameHasSurroundingSpaces_stripsIt() {
+        Mechanic fresh = mechanic(null, "  Alex ", Specialization.ENGINE_REPAIR);
+        when(repository.save(fresh)).thenReturn(fresh);
+        service.create(fresh);
+        assertEquals("Alex", fresh.getName());
+
+        Mechanic existing = mechanic(6L, "Old", Specialization.ENGINE_REPAIR);
+        when(repository.findById(6L)).thenReturn(Optional.of(existing));
+        when(repository.save(existing)).thenReturn(existing);
+        service.update(mechanic(6L, "  New  ", Specialization.ENGINE_REPAIR));
+        assertEquals("New", existing.getName());
+    }
+
     private void assertInvalid(Mechanic mechanic) {
         assertThrows(IllegalArgumentException.class, () -> service.create(mechanic));
     }

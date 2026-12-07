@@ -17,6 +17,7 @@ public class CarServiceImpl implements CarService {
 
     @Override
     public Car create(Car car) {
+        stripNames(car);
         validate(car);
         if (car.getId() != null) {
             throw new IllegalArgumentException("A new car must not already have an id");
@@ -39,6 +40,7 @@ public class CarServiceImpl implements CarService {
 
     @Override
     public Car update(Car car) {
+        stripNames(car);
         validate(car);
         if (car.getId() == null || !carRepository.existsById(car.getId())) {
             throw new IllegalArgumentException("A persisted car must be specified for update");
@@ -50,6 +52,18 @@ public class CarServiceImpl implements CarService {
     public void delete(Long id) {
         Car car = findById(id);
         carRepository.delete(car);
+    }
+
+    /** Removes spaces around the make and model before they are checked and saved. */
+    private static void stripNames(Car car) {
+        if (car != null) {
+            car.setMark(strip(car.getMark()));
+            car.setModel(strip(car.getModel()));
+        }
+    }
+
+    private static String strip(String value) {
+        return value == null ? null : value.strip();
     }
 
     private void validate(Car car) {
