@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS idx_cars_owner_id ON cars (owner_id);
 CREATE TABLE IF NOT EXISTS mechanics
 (
     id        BIGSERIAL PRIMARY KEY,
-    name      VARCHAR(50) NOT NULL,
+    name      VARCHAR(30) NOT NULL,
     available BOOLEAN     NOT NULL DEFAULT TRUE,
     version   BIGINT      NOT NULL DEFAULT 0
 );
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS mechanics
 CREATE TABLE IF NOT EXISTS mechanic_specializations
 (
     mechanic_id    BIGINT      NOT NULL REFERENCES mechanics (id) ON DELETE CASCADE,
-    specialization VARCHAR(30) NOT NULL,
+    specialization VARCHAR(50) NOT NULL,
     PRIMARY KEY (mechanic_id, specialization)
 );
 
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS works
     completed       BOOLEAN        NOT NULL DEFAULT FALSE,
     work_cost       NUMERIC(12, 2) NOT NULL,
     auto_parts_cost NUMERIC(12, 2) NOT NULL,
-    specialization  VARCHAR(30)    NOT NULL,
+    specialization  VARCHAR(50)    NOT NULL,
     order_id        BIGINT REFERENCES orders (id)
 );
 
@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS events
     id          BIGSERIAL PRIMARY KEY,
     description VARCHAR(255)                NOT NULL,
     time        TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-    type        VARCHAR(30)                 NOT NULL,
+    type        VARCHAR(50)                 NOT NULL,
     order_id    BIGINT                      NOT NULL REFERENCES orders (id) ON DELETE CASCADE
 );
 
