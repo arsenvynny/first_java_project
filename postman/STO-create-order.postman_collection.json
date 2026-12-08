@@ -1,0 +1,109 @@
+{
+  "info": {
+    "name": "STO - create order",
+    "description": "Creates a client, then a car for that client, then a repair order for that car. Run the requests in order: each one saves the new id for the next.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "clientId", "value": "" },
+    { "key": "carId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "vin", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Create client",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('client is created', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('clientId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/clients",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Ada\",\n  \"surName\": \"Lovelace\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      }
+    },
+    {
+      "name": "2. Create car",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// A new 17-character VIN on every run, because VINs must be unique.",
+              "pm.collectionVariables.set('vin', 'TESTVIN' + Date.now().toString().slice(-10));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('car is created', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('carId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/cars",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mark\": \"Honda\",\n  \"model\": \"Civic\",\n  \"year\": 2020,\n  \"vinCode\": \"{{vin}}\",\n  \"owner\": {\n    \"id\": {{clientId}}\n  }\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      }
+    },
+    {
+      "name": "3. Create order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('order is created', () => pm.response.to.have.status(200));",
+              "pm.test('order starts as CREATED', () => pm.expect(pm.response.json().status).to.eql('CREATED'));",
+              "pm.collectionVariables.set('orderId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"car\": {\n    \"id\": {{carId}}\n  },\n  \"priority\": \"NORMAL\"\n}",
+          "options": { "raw": { "language": "json" } }
+        }
+      }
+    },
+    {
+      "name": "4. Find order by id",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/orders/{{orderId}}"
+      }
+    }
+  ]
+}
