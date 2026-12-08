@@ -15,7 +15,7 @@ public final class OrderMapper {
                 order.getStatus(),
                 order.getPriority(),
                 CarMapper.toDto(order.getCar()),
-                order.getMechanic() == null ? null : MechanicMapper.toDto(order.getMechanic()),
+                MechanicMapper.toDto(order.getMechanic()),
                 order.getWorks().stream().map(WorkMapper::toDto).toList(),
                 order.getEvents().stream().map(EventMapper::toDto).toList(),
                 order.getFinalCost(),

@@ -1,17 +1,18 @@
 package service;
 
-import domain.Client;
+import dto.request.ClientRequestDTO;
+import dto.response.ClientResponseDTO;
 
 import java.util.List;
 
 public interface ClientService {
-    Client create(Client client);
+    ClientResponseDTO create(ClientRequestDTO request);
 
-    Client findById(Long id);
+    ClientResponseDTO findById(Long id);
 
-    List<Client> findAll();
+    List<ClientResponseDTO> findAll();
 
-    Client update(Client client);
+    ClientResponseDTO update(Long id, ClientRequestDTO request);
 
     void delete(Long id);
 }

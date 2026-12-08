@@ -23,7 +23,6 @@ class MechanicServiceIntegrationTest extends IntegrationTestBase {
         // Given
         Mechanic mechanic = new Mechanic();
         mechanic.setName("  Morgan ");
-        mechanic.setAvailable(false);
         mechanic.setSpecializationList(List.of(Specialization.CHASSIS, Specialization.ELECTRICIAN));
 
         // When
@@ -37,7 +36,7 @@ class MechanicServiceIntegrationTest extends IntegrationTestBase {
         inTransaction(() -> {
             Mechanic fromDb = mechanicRepository.findById(created.getId()).orElseThrow();
             assertEquals("Morgan", fromDb.getName());
-            assertTrue(fromDb.isAvailable(), "a new mechanic is always available");
+            assertTrue(fromDb.isAvailable(), "a new mechanic is available by default");
             assertEquals(List.of(Specialization.CHASSIS, Specialization.ELECTRICIAN),
                     fromDb.getSpecializationList());
         });

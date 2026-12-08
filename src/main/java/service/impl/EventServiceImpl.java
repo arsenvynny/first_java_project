@@ -20,7 +20,6 @@ public class EventServiceImpl implements EventService {
 
     @Override
     public Event record(Order order, EventType type, String description) {
-        validate(order, type, description);
         Event event = new Event();
         event.setOrder(order);
         event.setType(type);
@@ -42,12 +41,4 @@ public class EventServiceImpl implements EventService {
         return repository.findByOrderIdOrderByTimeAscIdAsc(orderId);
     }
 
-    private void validate(Order order, EventType type, String description) {
-        if (order == null || order.getId() == null)
-            throw new IllegalArgumentException("A persisted order must be specified for the event");
-        if (type == null)
-            throw new IllegalArgumentException("The event type cannot be null");
-        if (description == null || description.isBlank() || description.length() > 255)
-            throw new IllegalArgumentException("Event description must contain 1 to 255 characters");
-    }
 }

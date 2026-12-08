@@ -29,39 +29,12 @@ class WorkServiceImplTest {
     }
 
     @Test
-    void create_whenWorkIsValid_resetsCompletionAndOrderAndPersistsWork() {
+    void create_whenWorkIsNew_persistsWork() {
         Work work = work(null, "Replace belt", "100.00", "25.50");
-        work.setCompleted(true);
-        work.setOrder(new Order());
         when(repository.save(work)).thenReturn(work);
 
         assertSame(work, service.create(work));
-        assertFalse(work.isCompleted());
-        assertNull(work.getOrder());
         verify(repository).save(work);
-    }
-
-    @Test
-    void create_whenWorkIdOrFieldsAreInvalid_rejectsWork() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.create(work(1L, "Valid", "1.00", "2.00")));
-        assertInvalid(null);
-        assertInvalid(work(null, null, "1.00", "2.00"));
-        assertInvalid(work(null, " ", "1.00", "2.00"));
-        assertInvalid(work(null, "x".repeat(256), "1.00", "2.00"));
-        assertInvalid(work(null, "Valid", null, "2.00"));
-        assertInvalid(work(null, "Valid", "-0.01", "2.00"));
-        assertInvalid(work(null, "Valid", "10000000000.00", "2.00"));
-        assertInvalid(work(null, "Valid", "1.000", "2.00"));
-        assertInvalid(work(null, "Valid", "1.00", null));
-        assertInvalid(work(null, "Valid", "1.00", "-0.01"));
-        assertInvalid(work(null, "Valid", "1.00", "10000000000.00"));
-        assertInvalid(work(null, "Valid", "1.00", "1.000"));
-        Work noSpecialization = work(null, "Valid", "1.00", "2.00");
-        noSpecialization.setSpecialization(null);
-        assertInvalid(noSpecialization);
-        assertThrows(IllegalArgumentException.class, () -> service.create(null));
-        verifyNoInteractions(repository);
     }
 
     @Test
@@ -86,15 +59,12 @@ class WorkServiceImplTest {
     }
 
     @Test
-    void update_whenIdOrWorkIsInvalid_rejectsUpdate() {
+    void update_whenIdIsMissingOrWorkIsUnknown_rejectsUpdate() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(work(null, "Valid", "1.00", "2.00")));
         when(repository.findById(9L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(work(9L, "Valid", "1.00", "2.00")));
-        Work invalid = work(10L, "Valid", "1.00", "2.00");
-        invalid.setDescription(" ");
-        assertThrows(IllegalArgumentException.class, () -> service.update(invalid));
         verify(repository, never()).save(any());
     }
 
@@ -111,10 +81,6 @@ class WorkServiceImplTest {
         when(repository.findById(8L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.findById(8L));
         assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
-    }
-
-    private void assertInvalid(Work work) {
-        assertThrows(IllegalArgumentException.class, () -> service.create(work));
     }
 
     private static Work work(Long id, String description, String workCost, String partsCost) {

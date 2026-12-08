@@ -30,55 +30,14 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void create_whenOrderHasPersistedCarReference_initializesAndPersistsOrder() {
+    void create_whenOrderIsNew_persistsOrderInCreatedStatus() {
         Order order = order(null, car(3L), Priority.URGED);
-        order.setWorks(null);
         when(orders.save(order)).thenReturn(order);
 
         assertSame(order, service.create(order));
-        assertEquals(3L, order.getCar().getId());
         assertEquals(OrderStatus.CREATED, order.getStatus());
-        assertNotNull(order.getWorks());
         assertTrue(order.getWorks().isEmpty());
         verify(orders).save(order);
-    }
-
-    @Test
-    void create_whenWorkListIsEmpty_persistsOrder() {
-        Order order = order(null, car(3L), Priority.NORMAL);
-        when(orders.save(order)).thenReturn(order);
-
-        assertSame(order, service.create(order));
-        assertTrue(order.getWorks().isEmpty());
-        verify(orders).save(order);
-    }
-
-    @Test
-    void create_whenOrderAlreadyHasIdMechanicOrWorks_rejectsOrder() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.create(order(1L, car(3L), Priority.NORMAL)));
-
-        Order assigned = order(null, car(3L), Priority.NORMAL);
-        assigned.setMechanic(new Mechanic());
-        assertThrows(IllegalArgumentException.class, () -> service.create(assigned));
-
-        Order withWorks = order(null, car(3L), Priority.NORMAL);
-        withWorks.setWorks(List.of(new Work()));
-        assertThrows(IllegalArgumentException.class, () -> service.create(withWorks));
-
-        verify(orders, never()).save(any());
-    }
-
-    @Test
-    void createAndUpdate_whenRequiredFieldsAreMissing_rejectInput() {
-        assertThrows(IllegalArgumentException.class, () -> service.create(null));
-        assertInvalid(order(null, null, Priority.NORMAL));
-        assertInvalid(order(null, new Car(), Priority.NORMAL));
-        assertInvalid(order(null, car(3L), null));
-        assertThrows(IllegalArgumentException.class, () -> service.update(null));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(order(null, car(3L), Priority.NORMAL)));
-        verifyNoInteractions(orders, works);
     }
 
     @Test
@@ -104,7 +63,9 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void update_whenOrderOrCarIsMissing_rejectsUpdate() {
+    void update_whenIdIsMissingOrOrderIsUnknown_rejectsUpdate() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.update(order(null, car(3L), Priority.NORMAL)));
         when(orders.findById(9L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(order(9L, car(2L), Priority.NORMAL)));
@@ -145,10 +106,6 @@ class OrderServiceImplTest {
         when(orders.findById(8L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.findById(8L));
         assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
-    }
-
-    private void assertInvalid(Order order) {
-        assertThrows(IllegalArgumentException.class, () -> service.create(order));
     }
 
     private static Order order(Long id, Car car, Priority priority) {

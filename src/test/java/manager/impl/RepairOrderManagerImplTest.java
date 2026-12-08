@@ -1,6 +1,13 @@
 package manager.impl;
 
 import domain.*;
+import dto.request.AssignMechanicRequestDTO;
+import dto.request.CarRequestDTO;
+import dto.request.OrderRequestDTO;
+import dto.request.WorkRequestDTO;
+import dto.response.CarResponseDTO;
+import dto.response.OrderResponseDTO;
+import dto.response.WorkResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,10 +17,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pricing.OrderPriceInfo;
 import pricing.PricePolicy;
+import repository.ClientRepository;
 import service.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,7 +38,7 @@ class RepairOrderManagerImplTest {
     @Mock
     private CarService carService;
     @Mock
-    private ClientService clientService;
+    private ClientRepository clientRepository;
     @Mock
     private EventService eventService;
     @Mock
@@ -42,27 +51,6 @@ class RepairOrderManagerImplTest {
     private RepairOrderManagerImpl manager;
 
     private Order order;
-
-    @Test
-    void createCar_whenOwnerExists_resolvesOwnerBeforePersistence() {
-        Client owner = new Client(7L, "Ada", "Lovelace");
-        when(clientService.findById(7L)).thenReturn(owner);
-        Car newCar = new Car();
-        when(carService.create(newCar)).thenReturn(newCar);
-
-        assertSame(newCar, manager.createCar(newCar, 7L));
-        assertSame(owner, newCar.getOwner());
-        verify(carService).create(newCar);
-    }
-
-    @Test
-    void createCar_whenOwnerIdIsMissing_rejectsBeforeCallingServices() {
-        Car car = new Car();
-
-        assertThrows(IllegalArgumentException.class, () -> manager.createCar(car, null));
-
-        verifyNoInteractions(clientService, carService);
-    }
 
     @BeforeEach
     void setUp() {
@@ -80,7 +68,37 @@ class RepairOrderManagerImplTest {
     }
 
     @Test
-    void createOrder_whenCarAndPriorityAreValid_persistsOrderAndEvent() {
+    void createCar_whenOwnerExists_savesCarWithOwnerAndReturnsDto() {
+        Client owner = new Client(7L, "Ada", "Lovelace");
+        when(clientRepository.findById(7L)).thenReturn(Optional.of(owner));
+        when(carService.create(any(Car.class))).thenAnswer(invocation -> {
+            Car saved = invocation.getArgument(0);
+            saved.setId(3L);
+            return saved;
+        });
+
+        CarResponseDTO created = manager.createCar(carRequest(7L));
+
+        assertEquals(3L, created.id());
+        assertEquals("Honda", created.mark());
+        assertEquals("1HGCM82633A004352", created.vinCode());
+        assertEquals(7L, created.owner().id());
+        ArgumentCaptor<Car> saved = ArgumentCaptor.forClass(Car.class);
+        verify(carService).create(saved.capture());
+        assertSame(owner, saved.getValue().getOwner());
+    }
+
+    @Test
+    void createCar_whenOwnerDoesNotExist_rejectsBeforeSavingCar() {
+        when(clientRepository.findById(7L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> manager.createCar(carRequest(7L)));
+
+        verifyNoInteractions(carService);
+    }
+
+    @Test
+    void createOrder_whenCarExists_persistsOrderAndEventAndReturnsDto() {
         Car car = new Car();
         car.setId(1L);
         when(carService.findById(1L)).thenReturn(car);
@@ -90,54 +108,45 @@ class RepairOrderManagerImplTest {
             return created;
         });
 
-        Order created = manager.createOrder(1L, Priority.URGED);
+        OrderResponseDTO created = manager.createOrder(new OrderRequestDTO(1L, Priority.URGED));
 
-        assertSame(car, created.getCar());
-        assertEquals(Priority.URGED, created.getPriority());
-        verify(orderService).create(any(Order.class));
-        verify(eventService).record(created, EventType.CREATED_ORDER, "Repair order created");
-        assertEquals(1, created.getEvents().size());
+        assertEquals(ORDER_ID, created.id());
+        assertEquals(1L, created.car().id());
+        assertEquals(Priority.URGED, created.priority());
+        assertEquals(OrderStatus.CREATED, created.status());
+        assertEquals(1, created.events().size());
+        ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
+        verify(orderService).create(saved.capture());
+        assertSame(car, saved.getValue().getCar());
+        verify(eventService).record(saved.getValue(), EventType.CREATED_ORDER, "Repair order created");
     }
 
     @Test
-    void createOrder_whenInputsAreMissing_rejectsCreation() {
-        assertThrows(IllegalArgumentException.class, () -> manager.createOrder(null, Priority.NORMAL));
-        assertThrows(IllegalArgumentException.class, () -> manager.createOrder(1L, null));
-        verifyNoInteractions(carService, orderService, eventService);
-    }
-
-    @Test
-    void addWorks_whenOrderStateOrWorksAreInvalid_rejectsAddition() {
+    void addWorks_whenOrderIsNotDiagnosed_rejectsAddition() {
         order.setStatus(OrderStatus.CREATED);
-        assertThrows(IllegalStateException.class, () -> manager.addWorks(ORDER_ID, List.of(new Work())));
 
-        order.setStatus(OrderStatus.DIAGNOSED);
-        assertThrows(IllegalArgumentException.class, () -> manager.addWorks(ORDER_ID, null));
-        assertThrows(IllegalArgumentException.class, () -> manager.addWorks(ORDER_ID, List.of()));
-        assertThrows(IllegalArgumentException.class,
-                () -> manager.addWorks(ORDER_ID, java.util.Collections.singletonList(null)));
+        assertThrows(IllegalStateException.class, () -> manager.addWorks(ORDER_ID, List.of(work("Oil change"))));
+
         verifyNoInteractions(workService);
     }
 
     @Test
     void addWorks_whenOrderIsDiagnosed_persistsWorksAndRecordsEvents() {
         order.setStatus(OrderStatus.DIAGNOSED);
-        Work first = new Work();
-        Work second = new Work();
-        when(workService.create(first)).thenAnswer(invocation -> {
-            first.setId(21L);
-            return first;
-        });
-        when(workService.create(second)).thenAnswer(invocation -> {
-            second.setId(22L);
-            return second;
+        long[] nextId = {21L};
+        when(workService.create(any(Work.class))).thenAnswer(invocation -> {
+            Work saved = invocation.getArgument(0);
+            saved.setId(nextId[0]++);
+            return saved;
         });
 
-        manager.addWorks(ORDER_ID, List.of(first, second));
+        OrderResponseDTO result = manager.addWorks(ORDER_ID, List.of(work("Oil change"), work("New battery")));
 
-        assertEquals(List.of(first, second), order.getWorks());
-        assertSame(order, first.getOrder());
-        assertSame(order, second.getOrder());
+        assertEquals(List.of("Oil change", "New battery"),
+                order.getWorks().stream().map(Work::getDescription).toList());
+        assertTrue(order.getWorks().stream().allMatch(work -> work.getOrder() == order));
+        assertEquals(2, result.works().size());
+        assertEquals(ORDER_ID, result.works().get(0).orderId());
         verify(eventService).record(order, EventType.WORK_ADDED, "Work 21 added to repair order");
         verify(eventService).record(order, EventType.WORK_ADDED, "Work 22 added to repair order");
     }
@@ -148,9 +157,10 @@ class RepairOrderManagerImplTest {
         assertThrows(IllegalStateException.class, () -> manager.diagnose(ORDER_ID));
         order.setStatus(OrderStatus.CREATED);
 
-        manager.diagnose(ORDER_ID);
+        OrderResponseDTO result = manager.diagnose(ORDER_ID);
 
         assertEquals(OrderStatus.DIAGNOSED, order.getStatus());
+        assertEquals(OrderStatus.DIAGNOSED, result.status());
         verify(eventService).record(order, EventType.DIAGNOSED_COMPLETED, "Diagnosis completed");
     }
 
@@ -161,25 +171,25 @@ class RepairOrderManagerImplTest {
         assertThrows(IllegalStateException.class, () -> manager.approve(ORDER_ID));
         order.getWorks().add(new Work());
 
-        manager.approve(ORDER_ID);
+        OrderResponseDTO result = manager.approve(ORDER_ID);
 
         assertEquals(OrderStatus.APPROVED, order.getStatus());
+        assertEquals(OrderStatus.APPROVED, result.status());
         verify(eventService).record(order, EventType.APPROVED_ORDER, "Repair order approved");
     }
 
     @Test
     void assignMechanic_whenMechanicIsAvailableAndQualified_assignsMechanic() {
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, 4L));
+        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
         order.setStatus(OrderStatus.APPROVED);
-        assertThrows(IllegalArgumentException.class, () -> manager.assignMechanic(ORDER_ID, null));
         order.setMechanic(new Mechanic());
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, 4L));
+        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
         order.setMechanic(null);
 
         Mechanic busy = new Mechanic();
         busy.setAvailable(false);
         when(mechanicService.findById(4L)).thenReturn(busy);
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, 4L));
+        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
 
         Mechanic wrongSpecialization = new Mechanic();
         wrongSpecialization.setAvailable(true);
@@ -188,16 +198,19 @@ class RepairOrderManagerImplTest {
         work.setSpecialization(Specialization.CHASSIS);
         order.getWorks().add(work);
         when(mechanicService.findById(5L)).thenReturn(wrongSpecialization);
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, 5L));
+        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(5L)));
 
         Mechanic mechanic = new Mechanic();
+        mechanic.setId(6L);
         mechanic.setAvailable(true);
         mechanic.setSpecializationList(List.of(Specialization.CHASSIS));
         when(mechanicService.findById(6L)).thenReturn(mechanic);
-        manager.assignMechanic(ORDER_ID, 6L);
+
+        OrderResponseDTO result = manager.assignMechanic(ORDER_ID, mechanicId(6L));
 
         assertSame(mechanic, order.getMechanic());
         assertFalse(mechanic.isAvailable());
+        assertEquals(6L, result.mechanic().id());
         verify(eventService).record(order, EventType.MECHANIC_ASSIGNED, "Mechanic assigned");
     }
 
@@ -208,15 +221,15 @@ class RepairOrderManagerImplTest {
         assertThrows(IllegalStateException.class, () -> manager.makeInProgress(ORDER_ID));
         order.setMechanic(new Mechanic());
 
-        manager.makeInProgress(ORDER_ID);
+        OrderResponseDTO result = manager.makeInProgress(ORDER_ID);
 
         assertEquals(OrderStatus.IN_PROGRESS, order.getStatus());
+        assertEquals(OrderStatus.IN_PROGRESS, result.status());
         verify(eventService).record(order, EventType.START_WORKS, "Work started");
     }
 
     @Test
     void markWorkDone_whenOrderIsInProgress_marksWorkCompleted() {
-        assertThrows(IllegalArgumentException.class, () -> manager.markWorkDone(null));
         Work work = new Work();
         work.setId(WORK_ID);
         when(workService.findById(WORK_ID)).thenReturn(work);
@@ -229,9 +242,10 @@ class RepairOrderManagerImplTest {
         assertThrows(IllegalStateException.class, () -> manager.markWorkDone(WORK_ID));
         work.setCompleted(false);
 
-        manager.markWorkDone(WORK_ID);
+        WorkResponseDTO result = manager.markWorkDone(WORK_ID);
 
         assertTrue(work.isCompleted());
+        assertTrue(result.completed());
     }
 
     @Test
@@ -250,11 +264,12 @@ class RepairOrderManagerImplTest {
 
         work.setCompleted(true);
         when(pricePolicy.getTotalPrice(any(OrderPriceInfo.class))).thenReturn(new BigDecimal("125.00"));
-        manager.complete(ORDER_ID);
+        OrderResponseDTO result = manager.complete(ORDER_ID);
 
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
         assertTrue(mechanic.isAvailable());
         assertEquals(new BigDecimal("125.00"), order.getFinalCost());
+        assertEquals(new BigDecimal("125.00"), result.finalCost());
         assertNotNull(order.getCompletedAt());
         verify(eventService).record(order, EventType.COMPLETED_ALL_WORKS, "Repair order completed");
     }
@@ -283,9 +298,10 @@ class RepairOrderManagerImplTest {
         order.getWorks().addAll(List.of(done, pending));
         when(pricePolicy.getTotalPrice(any(OrderPriceInfo.class))).thenReturn(new BigDecimal("120.00"));
 
-        manager.cancel(ORDER_ID);
+        OrderResponseDTO result = manager.cancel(ORDER_ID);
 
         assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        assertEquals(OrderStatus.CANCELLED, result.status());
         assertTrue(mechanic.isAvailable());
         assertFalse(order.getWorks().contains(pending));
         assertNull(pending.getOrder());
@@ -346,9 +362,16 @@ class RepairOrderManagerImplTest {
         verify(pricePolicy).getTotalPrice(new OrderPriceInfo(BigDecimal.ZERO, BigDecimal.ZERO, false));
     }
 
-    @Test
-    void getOrderPrices_whenOrderIdIsMissing_rejectsInput() {
-        assertThrows(IllegalArgumentException.class, () -> manager.getTotalOrderPrice(null));
-        assertThrows(IllegalArgumentException.class, () -> manager.getCommercialOrderPrice(null));
+    private static CarRequestDTO carRequest(Long ownerId) {
+        return new CarRequestDTO(ownerId, "Honda", "Civic", 2020, "1HGCM82633A004352");
+    }
+
+    private static WorkRequestDTO work(String description) {
+        return new WorkRequestDTO(description, new BigDecimal("50.00"), new BigDecimal("10.00"),
+                Specialization.ENGINE_REPAIR);
+    }
+
+    private static AssignMechanicRequestDTO mechanicId(Long id) {
+        return new AssignMechanicRequestDTO(id);
     }
 }

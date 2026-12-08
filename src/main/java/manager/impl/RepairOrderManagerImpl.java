@@ -1,95 +1,94 @@
 package manager.impl;
 
 import domain.*;
+import dto.request.AssignMechanicRequestDTO;
+import dto.request.CarRequestDTO;
+import dto.request.OrderRequestDTO;
+import dto.request.WorkRequestDTO;
+import dto.response.CarResponseDTO;
+import dto.response.OrderResponseDTO;
+import dto.response.WorkResponseDTO;
 import lombok.RequiredArgsConstructor;
 import manager.RepairOrderManager;
+import mapper.CarMapper;
+import mapper.OrderMapper;
+import mapper.WorkMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pricing.OrderPriceInfo;
 import pricing.PricePolicy;
+import repository.ClientRepository;
 import service.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 
+/**
+ * Required fields of the request DTOs are checked by @Valid in the controllers,
+ * so this class only checks the rules of the repair workflow (order status, mechanic, works).
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class RepairOrderManagerImpl implements RepairOrderManager {
     private final PricePolicy pricePolicy;
     private final CarService carService;
-    private final ClientService clientService;
+    private final ClientRepository clientRepository;
     private final EventService eventService;
     private final MechanicService mechanicService;
     private final OrderService orderService;
     private final WorkService workService;
 
     @Override
-    public Car createCar(Car car, Long ownerId) {
-        if (ownerId == null) {
-            throw new IllegalArgumentException("A persisted client must be specified as the car owner");
-        }
-        if (car == null) {
-            throw new IllegalArgumentException("Car must be specified");
-        }
-        car.setOwner(clientService.findById(ownerId));
-        return carService.create(car);
+    public CarResponseDTO createCar(CarRequestDTO request) {
+        Car car = CarMapper.toEntity(request);
+        car.setOwner(getExistingClient(request.ownerId()));
+        return CarMapper.toDto(carService.create(car));
     }
 
     @Override
-    public Order createOrder(Long carId, Priority priority) {
-        if (carId == null) {
-            throw new IllegalArgumentException("A persisted car must be specified");
-        }
-        if (priority == null) {
-            throw new IllegalArgumentException("Order priority must be specified");
-        }
-
+    public OrderResponseDTO createOrder(OrderRequestDTO request) {
         Order order = new Order();
-        order.setCar(carService.findById(carId));
-        order.setPriority(priority);
+        order.setCar(carService.findById(request.carId()));
+        order.setPriority(request.priority());
         Order createdOrder = orderService.create(order);
         addEvent(createdOrder, "Repair order created", EventType.CREATED_ORDER);
-        return createdOrder;
+        return OrderMapper.toDto(createdOrder);
     }
 
     @Override
-    public void addWorks(Long orderId, List<Work> works) {
-        Order order = getExistingOrder(orderId);
+    public OrderResponseDTO addWorks(Long orderId, List<WorkRequestDTO> works) {
+        Order order = orderService.findById(orderId);
         if (order.getStatus() != OrderStatus.DIAGNOSED) {
             throw new IllegalStateException("Work cannot be added to this order in its current status");
         }
-        if (works == null || works.isEmpty()) {
-            throw new IllegalArgumentException("At least one work item must be specified");
-        }
-        if (works.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("A persisted work item must be specified");
-        }
 
         works.stream()
+                .map(WorkMapper::toEntity)
                 .map(workService::create)
                 .forEach(saved -> {
                     saved.setOrder(order);
                     order.getWorks().add(saved);
                     addEvent(order, "Work " + saved.getId() + " added to repair order", EventType.WORK_ADDED);
                 });
+        return OrderMapper.toDto(order);
     }
 
     @Override
-    public void diagnose(Long orderId) {
-        Order order = getExistingOrder(orderId);
+    public OrderResponseDTO diagnose(Long orderId) {
+        Order order = orderService.findById(orderId);
         if (order.getStatus() != OrderStatus.CREATED) {
             throw new IllegalStateException("Diagnosis can only be performed on newly created orders");
         }
         order.setStatus(OrderStatus.DIAGNOSED);
         addEvent(order, "Diagnosis completed", EventType.DIAGNOSED_COMPLETED);
+        return OrderMapper.toDto(order);
     }
 
     @Override
-    public void approve(Long orderId) {
-        Order order = getExistingOrder(orderId);
+    public OrderResponseDTO approve(Long orderId) {
+        Order order = orderService.findById(orderId);
         if (order.getStatus() != OrderStatus.DIAGNOSED) {
             throw new IllegalStateException("Only diagnosed orders can be approved");
         }
@@ -98,22 +97,20 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         }
         order.setStatus(OrderStatus.APPROVED);
         addEvent(order, "Repair order approved", EventType.APPROVED_ORDER);
+        return OrderMapper.toDto(order);
     }
 
     @Override
-    public void assignMechanic(Long orderId, Long mechanicId) {
-        Order order = getExistingOrder(orderId);
+    public OrderResponseDTO assignMechanic(Long orderId, AssignMechanicRequestDTO request) {
+        Order order = orderService.findById(orderId);
         if (order.getStatus() != OrderStatus.APPROVED) {
             throw new IllegalStateException("A mechanic can only be assigned to an approved order");
-        }
-        if (mechanicId == null) {
-            throw new IllegalArgumentException("A mechanic must be specified");
         }
         if (order.getMechanic() != null) {
             throw new IllegalStateException("A mechanic has already been assigned");
         }
 
-        Mechanic mechanic = mechanicService.findById(mechanicId);
+        Mechanic mechanic = mechanicService.findById(request.mechanicId());
         if (!mechanic.isAvailable()) {
             throw new IllegalStateException("The mechanic is busy");
         }
@@ -127,11 +124,12 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         order.setMechanic(mechanic);
         mechanic.setAvailable(false);
         addEvent(order, "Mechanic assigned", EventType.MECHANIC_ASSIGNED);
+        return OrderMapper.toDto(order);
     }
 
     @Override
-    public void makeInProgress(Long orderId) {
-        Order order = getExistingOrder(orderId);
+    public OrderResponseDTO makeInProgress(Long orderId) {
+        Order order = orderService.findById(orderId);
         if (order.getStatus() != OrderStatus.APPROVED) {
             throw new IllegalStateException("Only approved orders can be started");
         }
@@ -140,11 +138,12 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         }
         order.setStatus(OrderStatus.IN_PROGRESS);
         addEvent(order, "Work started", EventType.START_WORKS);
+        return OrderMapper.toDto(order);
     }
 
     @Override
-    public void markWorkDone(Long workId) {
-        Work work = getExistingWork(workId);
+    public WorkResponseDTO markWorkDone(Long workId) {
+        Work work = workService.findById(workId);
         Order order = work.getOrder();
         if (order == null || order.getStatus() != OrderStatus.IN_PROGRESS) {
             throw new IllegalStateException("Work can only be completed while its order is in progress");
@@ -153,11 +152,12 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
             throw new IllegalStateException("This work item has already been completed");
         }
         work.setCompleted(true);
+        return WorkMapper.toDto(work);
     }
 
     @Override
-    public void complete(Long orderId) {
-        Order order = getExistingOrder(orderId);
+    public OrderResponseDTO complete(Long orderId) {
+        Order order = orderService.findById(orderId);
         if (order.getStatus() != OrderStatus.IN_PROGRESS) {
             throw new IllegalStateException("Only in-progress orders can be completed");
         }
@@ -170,11 +170,12 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         order.setFinalCost(getCommercialOrderPrice(order));
         order.setCompletedAt(LocalDateTime.now());
         addEvent(order, "Repair order completed", EventType.COMPLETED_ALL_WORKS);
+        return OrderMapper.toDto(order);
     }
 
     @Override
-    public void cancel(Long orderId) {
-        Order order = getExistingOrder(orderId);
+    public OrderResponseDTO cancel(Long orderId) {
+        Order order = orderService.findById(orderId);
         if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
             throw new IllegalStateException("This order cannot be cancelled");
         }
@@ -201,19 +202,20 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
             order.getMechanic().setAvailable(true);
         }
         addEvent(order, "Repair order cancelled", EventType.CANCELLED_ORDER);
+        return OrderMapper.toDto(order);
     }
 
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getTotalOrderPrice(Long orderId) {
-        Order order = getExistingOrder(orderId);
+        Order order = orderService.findById(orderId);
         return getWorkPrice(order).add(getPartsPrice(order));
     }
 
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getCommercialOrderPrice(Long orderId) {
-        return getCommercialOrderPrice(getExistingOrder(orderId));
+        return getCommercialOrderPrice(orderService.findById(orderId));
     }
 
     private BigDecimal getWorkPrice(Order order) {
@@ -248,18 +250,9 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         order.getEvents().add(event);
     }
 
-    private Order getExistingOrder(Long orderId) {
-        if (orderId == null) {
-            throw new IllegalArgumentException("A persisted repair order must be specified");
-        }
-        return orderService.findById(orderId);
+    /** ClientService returns DTOs, but the car needs the Client entity as its owner. */
+    private Client getExistingClient(Long clientId) {
+        return clientRepository.findById(clientId)
+                .orElseThrow(() -> new IllegalArgumentException("Client with id " + clientId + " does not exist"));
     }
-
-    private Work getExistingWork(Long workId) {
-        if (workId == null) {
-            throw new IllegalArgumentException("A persisted work item must be specified");
-        }
-        return workService.findById(workId);
-    }
-
 }

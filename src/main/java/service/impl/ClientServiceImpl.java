@@ -1,7 +1,10 @@
 package service.impl;
 
 import domain.Client;
+import dto.request.ClientRequestDTO;
+import dto.response.ClientResponseDTO;
 import lombok.RequiredArgsConstructor;
+import mapper.ClientMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import repository.ClientRepository;
@@ -9,6 +12,7 @@ import service.ClientService;
 
 import java.util.List;
 
+/** Field rules (not blank, max length) are checked on ClientRequestDTO by @Valid in the controller. */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -16,65 +20,48 @@ public class ClientServiceImpl implements ClientService {
     private final ClientRepository repository;
 
     @Override
-    public Client create(Client client) {
+    public ClientResponseDTO create(ClientRequestDTO request) {
+        Client client = ClientMapper.toEntity(request);
         stripNames(client);
-        validate(client);
-        if (client.getId() != null) {
-            throw new IllegalArgumentException("A new client must not already have an id");
-        }
-        return repository.save(client);
+        return ClientMapper.toDto(repository.save(client));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Client findById(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Client with id " + id + " does not exist"));
+    public ClientResponseDTO findById(Long id) {
+        return ClientMapper.toDto(getExistingClient(id));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Client> findAll() {
-        return repository.findAll();
+    public List<ClientResponseDTO> findAll() {
+        return repository.findAll().stream()
+                .map(ClientMapper::toDto)
+                .toList();
     }
 
     @Override
-    public Client update(Client client) {
+    public ClientResponseDTO update(Long id, ClientRequestDTO request) {
+        Client client = getExistingClient(id);
+        client.setName(request.name());
+        client.setSurName(request.surname());
         stripNames(client);
-        validate(client);
-        if (client.getId() == null || !repository.existsById(client.getId())) {
-            throw new IllegalArgumentException("A persisted client must be specified for update");
-        }
-        return repository.save(client);
+        return ClientMapper.toDto(client);
     }
 
     @Override
     public void delete(Long id) {
-        repository.delete(findById(id));
+        repository.delete(getExistingClient(id));
     }
 
-    /** Removes spaces around the name and surname before they are checked and saved. */
+    private Client getExistingClient(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Client with id " + id + " does not exist"));
+    }
+
+    /** Removes spaces around the name and surname before they are saved. */
     private static void stripNames(Client client) {
-        if (client != null) {
-            client.setName(strip(client.getName()));
-            client.setSurName(strip(client.getSurName()));
-        }
-    }
-
-    private static String strip(String value) {
-        return value == null ? null : value.strip();
-    }
-
-    private void validate(Client client) {
-        if (client == null) {
-            throw new IllegalArgumentException("Client must be specified");
-        }
-        if (client.getName() == null || client.getName().isBlank() || client.getName().length() > 30) {
-            throw new IllegalArgumentException("Client name must contain 1 to 30 characters");
-        }
-        if (client.getSurName() == null || client.getSurName().isBlank()
-                || client.getSurName().length() > 50) {
-            throw new IllegalArgumentException("Client surname must contain 1 to 50 characters");
-        }
+        client.setName(client.getName().strip());
+        client.setSurName(client.getSurName().strip());
     }
 }

@@ -21,7 +21,6 @@ class WorkServiceIntegrationTest extends IntegrationTestBase {
     void create_whenWorkIsValid_workIsPersisted() {
         // Given
         Work work = newWork("Replace brake pads", "120.00", "80.00", Specialization.CHASSIS);
-        work.setCompleted(true);
 
         // When
         Work created = workService.create(work);
@@ -35,7 +34,7 @@ class WorkServiceIntegrationTest extends IntegrationTestBase {
         assertEquals(new BigDecimal("120.00"), fromDb.getWorkCost());
         assertEquals(new BigDecimal("80.00"), fromDb.getAutoPartsCost());
         assertEquals(Specialization.CHASSIS, fromDb.getSpecialization());
-        assertFalse(fromDb.isCompleted(), "a new work item is never completed");
+        assertFalse(fromDb.isCompleted(), "a new work item is not completed by default");
         assertNull(fromDb.getOrder());
     }
 

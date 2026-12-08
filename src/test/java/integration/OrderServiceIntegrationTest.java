@@ -24,7 +24,6 @@ class OrderServiceIntegrationTest extends IntegrationTestBase {
         Order order = new Order();
         order.setCar(car);
         order.setPriority(Priority.URGED);
-        order.setStatus(OrderStatus.APPROVED);
 
         // When
         Order created = orderService.create(order);
@@ -35,7 +34,7 @@ class OrderServiceIntegrationTest extends IntegrationTestBase {
 
         inTransaction(() -> {
             Order fromDb = orderRepository.findById(created.getId()).orElseThrow();
-            assertEquals(OrderStatus.CREATED, fromDb.getStatus(), "a new order always starts as CREATED");
+            assertEquals(OrderStatus.CREATED, fromDb.getStatus(), "a new order starts as CREATED by default");
             assertEquals(Priority.URGED, fromDb.getPriority());
             assertEquals(car.getId(), fromDb.getCar().getId());
             assertNull(fromDb.getMechanic());

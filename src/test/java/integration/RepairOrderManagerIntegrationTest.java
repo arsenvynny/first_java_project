@@ -1,10 +1,17 @@
 package integration;
 
 import domain.*;
+import dto.request.AssignMechanicRequestDTO;
+import dto.request.CarRequestDTO;
+import dto.request.OrderRequestDTO;
+import dto.request.WorkRequestDTO;
+import dto.response.CarResponseDTO;
+import dto.response.OrderResponseDTO;
 import manager.RepairOrderManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -21,16 +28,17 @@ class RepairOrderManagerIntegrationTest extends IntegrationTestBase {
     void createCar_whenOwnerExists_carIsPersistedWithOwner() {
         // Given
         Client owner = saveClient("Ada", "Lovelace");
-        Car car = new Car(null, "Civic", "Honda", 2020, null, "1HGCM82633A004352");
+        CarRequestDTO request = new CarRequestDTO(owner.getId(), "Honda", "Civic", 2020, "1HGCM82633A004352");
 
         // When
-        Car created = manager.createCar(car, owner.getId());
+        CarResponseDTO created = manager.createCar(request);
 
         // Then
-        assertNotNull(created.getId());
+        assertNotNull(created.id());
+        assertEquals(owner.getId(), created.owner().id());
 
         inTransaction(() -> {
-            Car fromDb = carRepository.findById(created.getId()).orElseThrow();
+            Car fromDb = carRepository.findById(created.id()).orElseThrow();
             assertEquals("1HGCM82633A004352", fromDb.getVinCode());
             assertEquals(owner.getId(), fromDb.getOwner().getId());
         });
@@ -43,15 +51,16 @@ class RepairOrderManagerIntegrationTest extends IntegrationTestBase {
         Car car = saveCar();
 
         // When
-        Order created = manager.createOrder(car.getId(), Priority.URGED);
+        OrderResponseDTO created = manager.createOrder(new OrderRequestDTO(car.getId(), Priority.URGED));
 
         // Then
-        assertNotNull(created.getId());
+        assertNotNull(created.id());
+        assertEquals(OrderStatus.CREATED, created.status());
 
-        Order fromDb = orderRepository.findById(created.getId()).orElseThrow();
+        Order fromDb = orderRepository.findById(created.id()).orElseThrow();
         assertEquals(OrderStatus.CREATED, fromDb.getStatus());
         assertEquals(Priority.URGED, fromDb.getPriority());
-        assertEquals(List.of(EventType.CREATED_ORDER), eventTypes(created.getId()));
+        assertEquals(List.of(EventType.CREATED_ORDER), eventTypes(created.id()));
     }
 
     @Test
@@ -73,9 +82,9 @@ class RepairOrderManagerIntegrationTest extends IntegrationTestBase {
     void addWorks_whenOrderIsDiagnosed_worksArePersistedWithOrder() {
         // Given
         Long id = saveOrder(OrderStatus.DIAGNOSED, Priority.NORMAL).getId();
-        List<Work> works = List.of(
-                newWork("Replace brake pads", "120.00", "80.00", Specialization.CHASSIS),
-                newWork("Replace battery", "20.00", "90.00", Specialization.ELECTRICIAN));
+        List<WorkRequestDTO> works = List.of(
+                workRequest("Replace brake pads", "120.00", "80.00", Specialization.CHASSIS),
+                workRequest("Replace battery", "20.00", "90.00", Specialization.ELECTRICIAN));
 
         // When
         manager.addWorks(id, works);
@@ -92,16 +101,16 @@ class RepairOrderManagerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("addWorks - one invalid work rolls back the whole call, nothing is saved")
-    void addWorks_whenOneWorkIsInvalid_nothingIsPersisted() {
+    @DisplayName("addWorks - one work rejected by DB rolls back the whole call, nothing is saved")
+    void addWorks_whenDatabaseRejectsOneWork_nothingIsPersisted() {
         // Given
         Long id = saveOrder(OrderStatus.DIAGNOSED, Priority.NORMAL).getId();
-        List<Work> works = List.of(
-                newWork("Replace brake pads", "120.00", "80.00", Specialization.CHASSIS),
-                newWork("Broken price", "-1.00", "0.00", Specialization.CHASSIS));
+        List<WorkRequestDTO> works = List.of(
+                workRequest("Replace brake pads", "120.00", "80.00", Specialization.CHASSIS),
+                workRequest(null, "20.00", "0.00", Specialization.CHASSIS)); // description is NOT NULL in DB
 
         // When / Then
-        assertThrows(IllegalArgumentException.class, () -> manager.addWorks(id, works));
+        assertThrows(DataIntegrityViolationException.class, () -> manager.addWorks(id, works));
         assertEquals(0, workRepository.count(), "the whole call runs in one transaction and is rolled back");
         assertTrue(eventTypes(id).isEmpty());
     }
@@ -130,7 +139,7 @@ class RepairOrderManagerIntegrationTest extends IntegrationTestBase {
         Mechanic mechanic = saveMechanic("Morgan", Specialization.CHASSIS);
 
         // When
-        manager.assignMechanic(order.getId(), mechanic.getId());
+        manager.assignMechanic(order.getId(), new AssignMechanicRequestDTO(mechanic.getId()));
 
         // Then
         inTransaction(() -> {
@@ -276,6 +285,11 @@ class RepairOrderManagerIntegrationTest extends IntegrationTestBase {
         order.setStatus(status);
         order.setMechanic(mechanic);
         return orderRepository.saveAndFlush(order);
+    }
+
+    private static WorkRequestDTO workRequest(String description, String workCost, String partsCost,
+                                              Specialization specialization) {
+        return new WorkRequestDTO(description, new BigDecimal(workCost), new BigDecimal(partsCost), specialization);
     }
 
     private OrderStatus statusOf(Long orderId) {

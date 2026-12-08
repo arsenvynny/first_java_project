@@ -34,8 +34,7 @@ public class WorkController {
 
     @PostMapping("/{id}/done")
     public WorkResponseDTO markWorkDone(@PathVariable Long id) {
-        repairOrderManager.markWorkDone(id);
-        return WorkMapper.toDto(workService.findById(id));
+        return repairOrderManager.markWorkDone(id);
     }
 
     @DeleteMapping("/{id}")

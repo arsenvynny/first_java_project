@@ -1,9 +1,12 @@
 package service.impl;
 
 import domain.Client;
+import dto.request.ClientRequestDTO;
+import dto.response.ClientResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import repository.ClientRepository;
@@ -12,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,88 +30,62 @@ class ClientServiceImplTest {
     }
 
     @Test
-    void createAndUpdate_whenClientIsValid_persistsClientAndUpdate() {
-        Client fresh = client(null, "Ada", "Lovelace");
-        when(repository.save(fresh)).thenReturn(fresh);
-        assertSame(fresh, service.create(fresh));
+    void create_whenNamesHaveSurroundingSpaces_savesStrippedClientAndReturnsDto() {
+        when(repository.save(any(Client.class))).thenAnswer(invocation -> {
+            Client saved = invocation.getArgument(0);
+            saved.setId(1L);
+            return saved;
+        });
 
-        Client update = client(5L, "Grace", "Hopper");
-        when(repository.existsById(5L)).thenReturn(true);
-        when(repository.save(update)).thenReturn(update);
-        assertSame(update, service.update(update));
-        verify(repository).save(fresh);
-        verify(repository).save(update);
+        ClientResponseDTO created = service.create(new ClientRequestDTO("   Ada  ", "  Lovelace "));
+
+        assertEquals(new ClientResponseDTO(1L, "Ada", "Lovelace"), created);
+        ArgumentCaptor<Client> saved = ArgumentCaptor.forClass(Client.class);
+        verify(repository).save(saved.capture());
+        assertEquals("Ada", saved.getValue().getName());
+        assertEquals("Lovelace", saved.getValue().getSurName());
     }
 
     @Test
-    void create_whenClientIdOrFieldsAreInvalid_rejectsClient() {
-        assertThrows(IllegalArgumentException.class, () -> service.create(client(1L, "Ada", "Lovelace")));
-        assertInvalid(c -> c.setName(null));
-        assertInvalid(c -> c.setName(" "));
-        assertInvalid(c -> c.setName("n".repeat(31)));
-        assertInvalid(c -> c.setSurName(null));
-        assertInvalid(c -> c.setSurName(" "));
-        assertInvalid(c -> c.setSurName("s".repeat(51)));
-        assertThrows(IllegalArgumentException.class, () -> service.create(null));
-        verifyNoInteractions(repository);
+    void update_whenClientExists_changesStrippedNamesAndReturnsDto() {
+        Client client = new Client(5L, "Ada", "Lovelace");
+        when(repository.findById(5L)).thenReturn(Optional.of(client));
+
+        ClientResponseDTO updated = service.update(5L, new ClientRequestDTO(" Grace ", " Hopper "));
+
+        assertEquals(new ClientResponseDTO(5L, "Grace", "Hopper"), updated);
+        assertEquals("Grace", client.getName());
+        assertEquals("Hopper", client.getSurName());
     }
 
     @Test
-    void update_whenClientIsNotPersisted_rejectsUpdate() {
-        assertThrows(IllegalArgumentException.class, () -> service.update(client(null, "Ada", "Lovelace")));
-        when(repository.existsById(4L)).thenReturn(false);
-        assertThrows(IllegalArgumentException.class, () -> service.update(client(4L, "Ada", "Lovelace")));
-        verify(repository, never()).save(any());
+    void update_whenClientDoesNotExist_rejectsUpdate() {
+        when(repository.findById(4L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.update(4L, new ClientRequestDTO("Ada", "Lovelace")));
     }
 
     @Test
-    void findAllFindByIdAndDelete_whenClientsExist_usesRepository() {
-        Client client = client(2L, "Ada", "Lovelace");
+    void findAllFindByIdAndDelete_whenClientsExist_returnDtosAndDeleteEntity() {
+        Client client = new Client(2L, "Ada", "Lovelace");
         when(repository.findById(2L)).thenReturn(Optional.of(client));
         when(repository.findAll()).thenReturn(List.of(client));
-        assertSame(client, service.findById(2L));
-        assertEquals(List.of(client), service.findAll());
-        service.delete(2L);
-        verify(repository).delete(client);
+        ClientResponseDTO expected = new ClientResponseDTO(2L, "Ada", "Lovelace");
 
+        assertEquals(expected, service.findById(2L));
+        assertEquals(List.of(expected), service.findAll());
+        service.delete(2L);
+
+        verify(repository).delete(client);
+    }
+
+    @Test
+    void findByIdAndDelete_whenClientDoesNotExist_throwException() {
         when(repository.findById(8L)).thenReturn(Optional.empty());
+
         assertThrows(IllegalArgumentException.class, () -> service.findById(8L));
         assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
-    }
-
-    @Test
-    void createAndUpdate_whenNamesHaveSurroundingSpaces_stripsThem() {
-        Client fresh = client(null, "   Ada  ", "  Lovelace ");
-        when(repository.save(fresh)).thenReturn(fresh);
-        service.create(fresh);
-        assertEquals("Ada", fresh.getName());
-        assertEquals("Lovelace", fresh.getSurName());
-
-        Client update = client(5L, " Grace ", " Hopper ");
-        when(repository.existsById(5L)).thenReturn(true);
-        when(repository.save(update)).thenReturn(update);
-        service.update(update);
-        assertEquals("Grace", update.getName());
-        assertEquals("Hopper", update.getSurName());
-    }
-
-    @Test
-    void create_whenNameIsLongOnlyBecauseOfSpaces_acceptsStrippedName() {
-        Client client = client(null, "  " + "n".repeat(30) + "  ", "Lovelace");
-        when(repository.save(client)).thenReturn(client);
-
-        service.create(client);
-
-        assertEquals("n".repeat(30), client.getName());
-    }
-
-    private void assertInvalid(java.util.function.Consumer<Client> mutation) {
-        Client client = client(null, "Ada", "Lovelace");
-        mutation.accept(client);
-        assertThrows(IllegalArgumentException.class, () -> service.create(client));
-    }
-
-    private static Client client(Long id, String name, String surname) {
-        return new Client(id, name, surname);
+        verify(repository, never()).delete(any());
     }
 }

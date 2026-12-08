@@ -1,6 +1,8 @@
 package integration;
 
 import domain.Client;
+import dto.request.ClientRequestDTO;
+import dto.response.ClientResponseDTO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,17 +20,17 @@ class ClientServiceIntegrationTest extends IntegrationTestBase {
     @DisplayName("create - strips spaces and persists the client to DB")
     void create_whenNamesHaveSpaces_clientIsPersistedWithStrippedNames() {
         // Given
-        Client client = new Client(null, "   Ada  ", "  Lovelace ");
+        ClientRequestDTO request = new ClientRequestDTO("   Ada  ", "  Lovelace ");
 
         // When
-        Client created = clientService.create(client);
+        ClientResponseDTO created = clientService.create(request);
 
         // Then
-        assertNotNull(created.getId());
-        assertEquals("Ada", created.getName());
-        assertEquals("Lovelace", created.getSurName());
+        assertNotNull(created.id());
+        assertEquals("Ada", created.name());
+        assertEquals("Lovelace", created.surname());
 
-        Client fromDb = clientRepository.findById(created.getId()).orElseThrow();
+        Client fromDb = clientRepository.findById(created.id()).orElseThrow();
         assertEquals("Ada", fromDb.getName());
         assertEquals("Lovelace", fromDb.getSurName());
         assertEquals("Ada Lovelace", fromDb.getFullName());
@@ -41,10 +43,11 @@ class ClientServiceIntegrationTest extends IntegrationTestBase {
         Long id = saveClient("Ada", "Lovelace").getId();
 
         // When
-        Client updated = clientService.update(new Client(id, " Augusta ", " King "));
+        ClientResponseDTO updated = clientService.update(id, new ClientRequestDTO(" Augusta ", " King "));
 
         // Then
-        assertEquals("Augusta", updated.getName());
+        assertEquals("Augusta", updated.name());
+        assertEquals("King", updated.surname());
 
         Client fromDb = clientRepository.findById(id).orElseThrow();
         assertEquals("Augusta", fromDb.getName());

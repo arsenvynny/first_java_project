@@ -47,19 +47,6 @@ class EventServiceImplTest {
     }
 
     @Test
-    void record_whenOrderTypeOrDescriptionIsInvalid_rejectsEvent() {
-        assertInvalid(null, EventType.CREATED_ORDER, "valid");
-        assertInvalid(new Order(), EventType.CREATED_ORDER, "valid");
-        Order order = new Order();
-        order.setId(1L);
-        assertInvalid(order, null, "valid");
-        assertInvalid(order, EventType.CREATED_ORDER, null);
-        assertInvalid(order, EventType.CREATED_ORDER, " ");
-        assertInvalid(order, EventType.CREATED_ORDER, "x".repeat(256));
-        assertDoesNotThrow(() -> service.record(order, EventType.CREATED_ORDER, "x".repeat(255)));
-    }
-
-    @Test
     void findByIdAndFindByOrderId_whenEventsExist_returnsEvents() {
         Event event = new Event();
         when(repository.findById(3L)).thenReturn(Optional.of(event));
@@ -69,9 +56,5 @@ class EventServiceImplTest {
 
         when(repository.findById(4L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.findById(4L));
-    }
-
-    private void assertInvalid(Order order, EventType type, String description) {
-        assertThrows(IllegalArgumentException.class, () -> service.record(order, type, description));
     }
 }

@@ -20,6 +20,9 @@ public final class MechanicMapper {
     }
 
     public static MechanicResponseDTO toDto(Mechanic mechanic) {
+        if (mechanic == null) {
+            return null;
+        }
         return new MechanicResponseDTO(
                 mechanic.getId(),
                 mechanic.getName(),

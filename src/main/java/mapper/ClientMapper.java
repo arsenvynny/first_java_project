@@ -17,6 +17,9 @@ public final class ClientMapper {
     }
 
     public static ClientResponseDTO toDto(Client client) {
+        if (client == null) {
+            return null;
+        }
         return new ClientResponseDTO(client.getId(), client.getName(), client.getSurName());
     }
 }

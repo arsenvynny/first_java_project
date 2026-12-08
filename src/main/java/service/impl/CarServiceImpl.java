@@ -18,10 +18,6 @@ public class CarServiceImpl implements CarService {
     @Override
     public Car create(Car car) {
         stripNames(car);
-        validate(car);
-        if (car.getId() != null) {
-            throw new IllegalArgumentException("A new car must not already have an id");
-        }
         return carRepository.save(car);
     }
 
@@ -41,7 +37,6 @@ public class CarServiceImpl implements CarService {
     @Override
     public Car update(Car car) {
         stripNames(car);
-        validate(car);
         if (car.getId() == null || !carRepository.existsById(car.getId())) {
             throw new IllegalArgumentException("A persisted car must be specified for update");
         }
@@ -54,33 +49,9 @@ public class CarServiceImpl implements CarService {
         carRepository.delete(car);
     }
 
-    /** Removes spaces around the make and model before they are checked and saved. */
+    /** Removes spaces around the make and model before they are saved. */
     private static void stripNames(Car car) {
-        if (car != null) {
-            car.setMark(strip(car.getMark()));
-            car.setModel(strip(car.getModel()));
-        }
-    }
-
-    private static String strip(String value) {
-        return value == null ? null : value.strip();
-    }
-
-    private void validate(Car car) {
-        if (car == null) {
-            throw new IllegalArgumentException("Car must be specified");
-        }
-        if (car.getModel() == null || car.getModel().isBlank() || car.getModel().length() > 50) {
-            throw new IllegalArgumentException("Car model must contain 1 to 50 characters");
-        }
-        if (car.getMark() == null || car.getMark().isBlank() || car.getMark().length() > 50) {
-            throw new IllegalArgumentException("Car mark must contain 1 to 50 characters");
-        }
-        if (car.getOwner() == null || car.getOwner().getId() == null) {
-            throw new IllegalArgumentException("A persisted client must be specified as the car owner");
-        }
-        if (car.getVinCode() == null || car.getVinCode().isBlank() || car.getVinCode().length() != 17) {
-            throw new IllegalArgumentException("VIN code must contain 17 characters");
-        }
+        car.setMark(car.getMark().strip());
+        car.setModel(car.getModel().strip());
     }
 }

@@ -18,18 +18,14 @@ public class MechanicServiceImpl implements MechanicService {
     @Override
     public Mechanic create(Mechanic mechanic) {
         stripName(mechanic);
-        validate(mechanic);
-        if (mechanic.getId() != null) {
-            throw new IllegalArgumentException("A new mechanic must not already have an id");
-        }
-        mechanic.setAvailable(true);
+        checkSpecializationsAreUnique(mechanic);
         return repository.save(mechanic);
     }
 
     @Override
     public Mechanic update(Mechanic mechanic) {
         stripName(mechanic);
-        validate(mechanic);
+        checkSpecializationsAreUnique(mechanic);
         if (mechanic.getId() == null) {
             throw new IllegalArgumentException("A persisted mechanic must be specified for update");
         }
@@ -57,24 +53,13 @@ public class MechanicServiceImpl implements MechanicService {
         repository.delete(findById(id));
     }
 
-    /** Removes spaces around the name before it is checked and saved. */
+    /** Removes spaces around the name before it is saved. */
     private static void stripName(Mechanic mechanic) {
-        if (mechanic != null && mechanic.getName() != null) {
-            mechanic.setName(mechanic.getName().strip());
-        }
+        mechanic.setName(mechanic.getName().strip());
     }
 
-    private void validate(Mechanic mechanic) {
-        if (mechanic == null) {
-            throw new IllegalArgumentException("Mechanic must be specified");
-        }
-        if (mechanic.getName() == null || mechanic.getName().isBlank() || mechanic.getName().length() > 50) {
-            throw new IllegalArgumentException("Mechanic name must contain 1 to 50 characters");
-        }
-        if (mechanic.getSpecializationList() == null || mechanic.getSpecializationList().isEmpty()
-                || mechanic.getSpecializationList().stream().anyMatch(java.util.Objects::isNull)) {
-            throw new IllegalArgumentException("At least one valid specialization must be specified");
-        }
+    /** Not covered by MechanicRequestDTO: the same specialization must not be listed twice. */
+    private static void checkSpecializationsAreUnique(Mechanic mechanic) {
         if (mechanic.getSpecializationList().stream().distinct().count()
                 != mechanic.getSpecializationList().size()) {
             throw new IllegalArgumentException("Mechanic specializations must be unique");

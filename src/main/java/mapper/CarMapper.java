@@ -20,6 +20,9 @@ public final class CarMapper {
     }
 
     public static CarResponseDTO toDto(Car car) {
+        if (car == null) {
+            return null;
+        }
         return new CarResponseDTO(
                 car.getId(),
                 car.getMark(),

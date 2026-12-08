@@ -38,32 +38,6 @@ class CarServiceImplTest {
     }
 
     @Test
-    void create_whenIdExists_rejectsCar() {
-        Car persisted = car(3L, client(7L));
-        assertThrows(IllegalArgumentException.class, () -> service.create(persisted));
-        verify(cars, never()).save(any());
-    }
-
-    @Test
-    void create_whenCarFieldsAreInvalid_rejectsCar() {
-        assertInvalid(car(null, client(1L)), c -> c.setModel(null));
-        assertInvalid(car(null, client(1L)), c -> c.setModel("  "));
-        assertInvalid(car(null, client(1L)), c -> c.setModel("m".repeat(51)));
-        assertInvalid(car(null, client(1L)), c -> c.setMark(null));
-        assertInvalid(car(null, client(1L)), c -> c.setMark(" "));
-        assertInvalid(car(null, client(1L)), c -> c.setMark("m".repeat(51)));
-        assertInvalid(car(null, client(1L)), c -> c.setOwner(null));
-        assertInvalid(car(null, new Client()), c -> {
-        });
-        assertInvalid(car(null, client(1L)), c -> c.setVinCode(null));
-        assertInvalid(car(null, client(1L)), c -> c.setVinCode(" ".repeat(17)));
-        assertInvalid(car(null, client(1L)), c -> c.setVinCode("short"));
-        assertInvalid(null, c -> {
-        });
-        verifyNoInteractions(cars);
-    }
-
-    @Test
     void update_whenCarDoesNotExist_rejectsUpdate() {
         assertThrows(IllegalArgumentException.class, () -> service.update(car(null, client(7L))));
         Car unknown = car(10L, client(7L));
@@ -112,11 +86,6 @@ class CarServiceImplTest {
         service.update(update);
         assertEquals("Accord", update.getModel());
         assertEquals("Honda", update.getMark());
-    }
-
-    private void assertInvalid(Car car, java.util.function.Consumer<Car> mutation) {
-        if (car != null) mutation.accept(car);
-        assertThrows(IllegalArgumentException.class, () -> service.create(car));
     }
 
     private static Car car(Long id, Client owner) {

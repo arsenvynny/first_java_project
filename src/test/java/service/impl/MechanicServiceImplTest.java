@@ -28,9 +28,8 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void create_whenMechanicIsValid_marksItAvailable() {
+    void create_whenMechanicIsNew_persistsAvailableMechanic() {
         Mechanic mechanic = mechanic(null, "Alex", Specialization.ENGINE_REPAIR);
-        mechanic.setAvailable(false);
         when(repository.save(mechanic)).thenReturn(mechanic);
         assertSame(mechanic, service.create(mechanic));
         assertTrue(mechanic.isAvailable());
@@ -53,25 +52,10 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void create_whenMechanicIdOrFieldsAreInvalid_rejectsMechanic() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.create(mechanic(1L, "Alex", Specialization.ENGINE_REPAIR)));
-        assertInvalid(null);
-        assertInvalid(mechanic(null, null, Specialization.ENGINE_REPAIR));
-        assertInvalid(mechanic(null, " ", Specialization.ENGINE_REPAIR));
-        assertInvalid(mechanic(null, "n".repeat(51), Specialization.ENGINE_REPAIR));
-        Mechanic noList = mechanic(null, "Alex", Specialization.ENGINE_REPAIR);
-        noList.setSpecializationList(null);
-        assertInvalid(noList);
-        Mechanic emptyList = mechanic(null, "Alex", Specialization.ENGINE_REPAIR);
-        emptyList.setSpecializationList(List.of());
-        assertInvalid(emptyList);
-        Mechanic nullMember = mechanic(null, "Alex", Specialization.ENGINE_REPAIR);
-        nullMember.setSpecializationList(java.util.Arrays.asList(Specialization.ENGINE_REPAIR, null));
-        assertInvalid(nullMember);
+    void create_whenSpecializationIsListedTwice_rejectsMechanic() {
         Mechanic duplicate = mechanic(null, "Alex", Specialization.ENGINE_REPAIR);
         duplicate.setSpecializationList(List.of(Specialization.ENGINE_REPAIR, Specialization.ENGINE_REPAIR));
-        assertInvalid(duplicate);
+        assertThrows(IllegalArgumentException.class, () -> service.create(duplicate));
         verifyNoInteractions(repository);
     }
 
@@ -112,10 +96,6 @@ class MechanicServiceImplTest {
         when(repository.save(existing)).thenReturn(existing);
         service.update(mechanic(6L, "  New  ", Specialization.ENGINE_REPAIR));
         assertEquals("New", existing.getName());
-    }
-
-    private void assertInvalid(Mechanic mechanic) {
-        assertThrows(IllegalArgumentException.class, () -> service.create(mechanic));
     }
 
     private static Mechanic mechanic(Long id, String name, Specialization specialization) {

@@ -1,13 +1,13 @@
 package controller;
 
 import mapper.OrderMapper;
-import mapper.WorkMapper;
 import dto.request.AssignMechanicRequestDTO;
 import dto.request.OrderRequestDTO;
 import dto.request.WorkRequestDTO;
 import dto.response.OrderResponseDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import manager.RepairOrderManager;
 import org.springframework.http.HttpStatus;
@@ -29,7 +29,7 @@ public class OrderController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public OrderResponseDTO createOrder(@Valid @RequestBody OrderRequestDTO request) {
-        return OrderMapper.toDto(repairOrderManager.createOrder(request.carId(), request.priority()));
+        return repairOrderManager.createOrder(request);
     }
 
     @GetMapping("/{id}")
@@ -53,50 +53,39 @@ public class OrderController {
 
     @PostMapping("/{id}/diagnose")
     public OrderResponseDTO diagnose(@PathVariable Long id) {
-        repairOrderManager.diagnose(id);
-        return findOrder(id);
+        return repairOrderManager.diagnose(id);
     }
 
     @PostMapping("/{id}/works")
     public OrderResponseDTO addWorks(@PathVariable Long id,
                                      @RequestBody @NotEmpty(message = "At least one work item is required")
-                                     List<@Valid WorkRequestDTO> works) {
-        repairOrderManager.addWorks(id, works.stream().map(WorkMapper::toEntity).toList());
-        return findOrder(id);
+                                     List<@NotNull @Valid WorkRequestDTO> works) {
+        return repairOrderManager.addWorks(id, works);
     }
 
     @PostMapping("/{id}/approve")
     public OrderResponseDTO approve(@PathVariable Long id) {
-        repairOrderManager.approve(id);
-        return findOrder(id);
+        return repairOrderManager.approve(id);
     }
 
     @PostMapping("/{id}/mechanic")
     public OrderResponseDTO assignMechanic(@PathVariable Long id,
                                            @Valid @RequestBody AssignMechanicRequestDTO request) {
-        repairOrderManager.assignMechanic(id, request.mechanicId());
-        return findOrder(id);
+        return repairOrderManager.assignMechanic(id, request);
     }
 
     @PostMapping("/{id}/start")
     public OrderResponseDTO start(@PathVariable Long id) {
-        repairOrderManager.makeInProgress(id);
-        return findOrder(id);
+        return repairOrderManager.makeInProgress(id);
     }
 
     @PostMapping("/{id}/complete")
     public OrderResponseDTO complete(@PathVariable Long id) {
-        repairOrderManager.complete(id);
-        return findOrder(id);
+        return repairOrderManager.complete(id);
     }
 
     @PostMapping("/{id}/cancel")
     public OrderResponseDTO cancel(@PathVariable Long id) {
-        repairOrderManager.cancel(id);
-        return findOrder(id);
-    }
-
-    private OrderResponseDTO findOrder(Long id) {
-        return OrderMapper.toDto(orderService.findById(id));
+        return repairOrderManager.cancel(id);
     }
 }
