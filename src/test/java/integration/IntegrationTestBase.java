@@ -7,10 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import repository.*;
-import runner.ConsoleRunner;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -32,10 +30,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Import(PostgresContainerConfig.class)
 abstract class IntegrationTestBase {
     private static final AtomicInteger VIN_COUNTER = new AtomicInteger();
-
-    // The console menu would wait for keyboard input, so it is replaced with a mock.
-    @MockitoBean
-    private ConsoleRunner consoleRunner;
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
