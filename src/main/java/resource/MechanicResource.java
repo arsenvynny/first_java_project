@@ -29,23 +29,27 @@ public class MechanicResource {
     }
 
     @GetMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public MechanicResponseDTO findById(@PathVariable Long id) {
         return mechanicMapper.toDto(mechanicService.findById(id));
     }
 
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public List<MechanicResponseDTO> findAll() {
         return mechanicService.findAll().stream().map(mechanicMapper::toDto).toList();
     }
 
     @PutMapping
+    @ResponseStatus(HttpStatus.OK)
     public MechanicResponseDTO updateMechanic(@Valid @RequestBody MechanicUpdateRequestDTO request) {
         return mechanicService.update(request);
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMechanic(@PathVariable Long id) {
         mechanicService.delete(id);
     }

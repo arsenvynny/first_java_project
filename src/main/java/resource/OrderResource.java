@@ -35,23 +35,27 @@ public class OrderResource {
     }
 
     @GetMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public OrderResponseDTO findById(@PathVariable Long id) {
         return orderMapper.toDto(orderService.findById(id));
     }
 
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public List<OrderResponseDTO> findAll() {
         return orderService.findAll().stream().map(orderMapper::toDto).toList();
     }
 
     @PutMapping
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO updateOrder(@Valid @RequestBody OrderUpdateRequestDTO request) {
         return orderService.update(request);
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteOrder(@PathVariable Long id) {
         orderService.delete(id);
     }
@@ -59,11 +63,13 @@ public class OrderResource {
     // Repair workflow steps: each one changes the order and returns its new state.
 
     @PostMapping("/{id}/diagnose")
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO diagnose(@PathVariable Long id) {
         return repairOrderManager.diagnose(id);
     }
 
     @PostMapping("/{id}/works")
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO addWorks(@PathVariable Long id,
                                      @RequestBody @NotEmpty(message = "At least one work item is required")
                                      List<@NotNull @Valid WorkRequestDTO> works) {
@@ -71,27 +77,32 @@ public class OrderResource {
     }
 
     @PostMapping("/{id}/approve")
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO approve(@PathVariable Long id) {
         return repairOrderManager.approve(id);
     }
 
     @PostMapping("/{id}/mechanic")
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO assignMechanic(@PathVariable Long id,
                                            @Valid @RequestBody AssignMechanicRequestDTO request) {
         return repairOrderManager.assignMechanic(id, request);
     }
 
     @PostMapping("/{id}/start")
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO start(@PathVariable Long id) {
         return repairOrderManager.makeInProgress(id);
     }
 
     @PostMapping("/{id}/complete")
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO complete(@PathVariable Long id) {
         return repairOrderManager.complete(id);
     }
 
     @PostMapping("/{id}/cancel")
+    @ResponseStatus(HttpStatus.OK)
     public OrderResponseDTO cancel(@PathVariable Long id) {
         return repairOrderManager.cancel(id);
     }

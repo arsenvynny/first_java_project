@@ -5,6 +5,7 @@ import dto.response.WorkResponseDTO;
 import lombok.RequiredArgsConstructor;
 import manager.RepairOrderManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import service.WorkService;
 
@@ -22,23 +23,27 @@ public class WorkResource {
     private final WorkMapper workMapper;
 
     @GetMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public WorkResponseDTO findById(@PathVariable Long id) {
         return workMapper.toDto(workService.findById(id));
     }
 
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public List<WorkResponseDTO> findAll() {
         return workService.findAll().stream().map(workMapper::toDto).toList();
     }
 
     @PostMapping("/{id}/done")
+    @ResponseStatus(HttpStatus.OK)
     public WorkResponseDTO markWorkDone(@PathVariable Long id) {
         return repairOrderManager.markWorkDone(id);
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteWork(@PathVariable Long id) {
         workService.delete(id);
     }

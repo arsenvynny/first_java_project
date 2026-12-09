@@ -25,21 +25,25 @@ public class ClientResource {
     }
 
     @GetMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
     public ClientResponseDTO findById(@PathVariable Long id) {
         return clientService.findById(id);
     }
 
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     public List<ClientResponseDTO> findAll() {
         return clientService.findAll();
     }
 
     @PutMapping
+    @ResponseStatus(HttpStatus.OK)
     public ClientResponseDTO updateClient(@Valid @RequestBody ClientUpdateRequestDTO request) {
         return clientService.update(request);
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteClient(@PathVariable Long id) {
         clientService.delete(id);
     }

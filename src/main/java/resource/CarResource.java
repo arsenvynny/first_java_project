@@ -31,6 +31,7 @@ public class CarResource {
     }
 
     @GetMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public CarResponseDTO findById(@PathVariable Long id) {
 
@@ -38,6 +39,7 @@ public class CarResource {
     }
 
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     @Transactional(readOnly = true)
     public List<CarResponseDTO> findAll() {
         return carService.findAll()
@@ -47,11 +49,13 @@ public class CarResource {
     }
 
     @PutMapping
+    @ResponseStatus(HttpStatus.OK)
     public CarResponseDTO updateCar(@Valid @RequestBody CarUpdateRequestDTO request) {
         return carService.update(request);
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCar(@PathVariable Long id) {
 
         carService.delete(id);
