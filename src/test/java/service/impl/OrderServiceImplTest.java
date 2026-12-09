@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.*;
 import dto.request.OrderUpdateRequestDTO;
 import dto.response.OrderResponseDTO;
@@ -85,7 +86,7 @@ class OrderServiceImplTest {
     void update_whenOrderIsUnknown_rejectsUpdate() {
         when(orders.findById(9L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(EntityNotFoundException.class,
                 () -> service.update(new OrderUpdateRequestDTO(9L, Priority.NORMAL)));
 
         verify(orders, never()).save(any());
@@ -122,8 +123,8 @@ class OrderServiceImplTest {
         verify(orders).delete(order);
 
         when(orders.findById(8L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.findById(8L));
-        assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.findById(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.delete(8L));
     }
 
     private static Order order(Long id, Car car, Priority priority) {

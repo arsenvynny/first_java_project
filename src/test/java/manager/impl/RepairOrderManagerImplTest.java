@@ -1,5 +1,6 @@
 package manager.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.*;
 import dto.request.AssignMechanicRequestDTO;
 import dto.request.CarRequestDTO;
@@ -102,7 +103,7 @@ class RepairOrderManagerImplTest {
     void createCar_whenOwnerDoesNotExist_rejectsBeforeSavingCar() {
         when(clientRepository.findById(7L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> manager.createCar(carRequest(7L)));
+        assertThrows(EntityNotFoundException.class, () -> manager.createCar(carRequest(7L)));
 
         verifyNoInteractions(carService);
     }

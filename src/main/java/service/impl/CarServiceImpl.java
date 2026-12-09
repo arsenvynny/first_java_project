@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Car;
 import dto.request.CarUpdateRequestDTO;
 import dto.response.CarResponseDTO;
@@ -29,7 +30,7 @@ public class CarServiceImpl implements CarService {
     @Transactional(readOnly = true)
     public Car findById(Long id) {
         return carRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Car with id " + id + " does not exist"));
+                .orElseThrow(() -> new EntityNotFoundException("Car with id " + id + " does not exist"));
     }
 
     @Override

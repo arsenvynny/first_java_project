@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Order;
 import domain.OrderStatus;
 import dto.request.OrderUpdateRequestDTO;
@@ -45,7 +46,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public Order findById(Long id) {
         return orderRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Order with id " + id + " does not exist"));
+                .orElseThrow(() -> new EntityNotFoundException("Order with id " + id + " does not exist"));
     }
 
     @Override

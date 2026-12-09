@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Client;
 import dto.request.ClientRequestDTO;
 import dto.request.ClientUpdateRequestDTO;
@@ -62,6 +63,6 @@ public class ClientServiceImpl implements ClientService {
 
     private Client getClientById(Long id) {
         return clientRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Client with id " + id + " does not exist"));
+                .orElseThrow(() -> new EntityNotFoundException("Client with id " + id + " does not exist"));
     }
 }

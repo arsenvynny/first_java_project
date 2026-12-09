@@ -1,5 +1,6 @@
 package integration;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Mechanic;
 import dto.request.MechanicUpdateRequestDTO;
 import dto.response.MechanicResponseDTO;
@@ -82,13 +83,13 @@ class MechanicServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     @DisplayName("delete - deleting an already deleted mechanic throws an exception")
-    void delete_whenMechanicAlreadyDeleted_throwsIllegalArgument() {
+    void delete_whenMechanicAlreadyDeleted_throwsEntityNotFound() {
         // Given
         Long id = saveMechanic("Morgan", Specialization.CHASSIS).getId();
         mechanicService.delete(id);
 
         // When / Then
-        assertThrows(IllegalArgumentException.class, () -> mechanicService.delete(id));
+        assertThrows(EntityNotFoundException.class, () -> mechanicService.delete(id));
         assertEquals(0, mechanicRepository.count());
     }
 

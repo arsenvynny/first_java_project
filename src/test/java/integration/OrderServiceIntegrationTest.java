@@ -1,5 +1,6 @@
 package integration;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.*;
 import dto.request.OrderUpdateRequestDTO;
 import dto.response.OrderResponseDTO;
@@ -103,13 +104,13 @@ class OrderServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     @DisplayName("delete - deleting an already deleted order throws an exception")
-    void delete_whenOrderAlreadyDeleted_throwsIllegalArgument() {
+    void delete_whenOrderAlreadyDeleted_throwsEntityNotFound() {
         // Given
         Long id = saveOrder(OrderStatus.CREATED, Priority.NORMAL).getId();
         orderService.delete(id);
 
         // When / Then
-        assertThrows(IllegalArgumentException.class, () -> orderService.delete(id));
+        assertThrows(EntityNotFoundException.class, () -> orderService.delete(id));
         assertEquals(0, orderRepository.count());
     }
 

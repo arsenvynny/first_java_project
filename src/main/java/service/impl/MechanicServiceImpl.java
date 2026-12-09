@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Mechanic;
 import dto.request.MechanicUpdateRequestDTO;
 import dto.response.MechanicResponseDTO;
@@ -44,7 +45,7 @@ public class MechanicServiceImpl implements MechanicService {
     @Transactional(readOnly = true)
     public Mechanic findById(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Mechanic with id " + id + " does not exist"));
+                .orElseThrow(() -> new EntityNotFoundException("Mechanic with id " + id + " does not exist"));
     }
 
     @Override

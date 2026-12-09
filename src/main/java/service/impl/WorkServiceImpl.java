@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Work;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,7 +38,7 @@ public class WorkServiceImpl implements WorkService {
     @Transactional(readOnly = true)
     public Work findById(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Work with id " + id + " does not exist"));
+                .orElseThrow(() -> new EntityNotFoundException("Work with id " + id + " does not exist"));
     }
 
     @Override

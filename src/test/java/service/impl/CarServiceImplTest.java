@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Car;
 import domain.Client;
 import dto.request.CarUpdateRequestDTO;
@@ -45,7 +46,7 @@ class CarServiceImplTest {
     void update_whenCarDoesNotExist_rejectsUpdate() {
         when(cars.findById(10L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(EntityNotFoundException.class,
                 () -> service.update(new CarUpdateRequestDTO(10L, "Honda", "Accord", 2021)));
 
         verify(cars, never()).save(any());
@@ -78,8 +79,8 @@ class CarServiceImplTest {
         verify(cars).delete(car);
 
         when(cars.findById(9L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.findById(9L));
-        assertThrows(IllegalArgumentException.class, () -> service.delete(9L));
+        assertThrows(EntityNotFoundException.class, () -> service.findById(9L));
+        assertThrows(EntityNotFoundException.class, () -> service.delete(9L));
     }
 
     @Test

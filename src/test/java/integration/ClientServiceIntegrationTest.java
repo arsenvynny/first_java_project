@@ -1,5 +1,6 @@
 package integration;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Client;
 import dto.request.ClientRequestDTO;
 import dto.request.ClientUpdateRequestDTO;
@@ -70,13 +71,13 @@ class ClientServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     @DisplayName("delete - deleting an already deleted client throws an exception")
-    void delete_whenClientAlreadyDeleted_throwsIllegalArgument() {
+    void delete_whenClientAlreadyDeleted_throwsEntityNotFound() {
         // Given
         Long id = saveClient("Ada", "Lovelace").getId();
         clientService.delete(id);
 
         // When / Then
-        assertThrows(IllegalArgumentException.class, () -> clientService.delete(id));
+        assertThrows(EntityNotFoundException.class, () -> clientService.delete(id));
         assertEquals(0, clientRepository.count());
     }
 

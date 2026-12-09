@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Mechanic;
 import domain.Specialization;
 import dto.request.MechanicUpdateRequestDTO;
@@ -65,7 +66,7 @@ class MechanicServiceImplTest {
     @Test
     void update_whenMechanicIsUnknownOrSpecializationRepeats_rejectsUpdate() {
         when(repository.findById(9L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.update(
+        assertThrows(EntityNotFoundException.class, () -> service.update(
                 new MechanicUpdateRequestDTO(9L, "Alex", List.of(Specialization.ENGINE_REPAIR))));
 
         when(repository.findById(6L)).thenReturn(Optional.of(mechanic(6L, "Alex", Specialization.CHASSIS)));
@@ -86,8 +87,8 @@ class MechanicServiceImplTest {
         verify(repository).delete(mechanic);
 
         when(repository.findById(8L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.findById(8L));
-        assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.findById(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.delete(8L));
     }
 
     @Test

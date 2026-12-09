@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Client;
 import dto.request.ClientRequestDTO;
 import dto.request.ClientUpdateRequestDTO;
@@ -65,7 +66,7 @@ class ClientServiceImplTest {
     void update_whenClientDoesNotExist_rejectsUpdate() {
         when(repository.findById(4L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(EntityNotFoundException.class,
                 () -> service.update(new ClientUpdateRequestDTO(4L, "Ada", "Lovelace")));
     }
 
@@ -87,8 +88,8 @@ class ClientServiceImplTest {
     void findByIdAndDelete_whenClientDoesNotExist_throwException() {
         when(repository.findById(8L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> service.findById(8L));
-        assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.findById(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.delete(8L));
         verify(repository, never()).delete(any());
     }
 }

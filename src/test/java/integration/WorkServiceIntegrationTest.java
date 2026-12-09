@@ -1,5 +1,6 @@
 package integration;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Specialization;
 import domain.Work;
 import org.junit.jupiter.api.DisplayName;
@@ -76,14 +77,14 @@ class WorkServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     @DisplayName("delete - deleting an already deleted work item throws an exception")
-    void delete_whenWorkAlreadyDeleted_throwsIllegalArgument() {
+    void delete_whenWorkAlreadyDeleted_throwsEntityNotFound() {
         // Given
         Long id = workRepository.saveAndFlush(
                 newWork("Oil change", "50.00", "30.00", Specialization.GENERAL_SERVICE)).getId();
         workService.delete(id);
 
         // When / Then
-        assertThrows(IllegalArgumentException.class, () -> workService.delete(id));
+        assertThrows(EntityNotFoundException.class, () -> workService.delete(id));
         assertEquals(0, workRepository.count());
     }
 }

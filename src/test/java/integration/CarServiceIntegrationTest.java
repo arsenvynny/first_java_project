@@ -1,5 +1,6 @@
 package integration;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Car;
 import domain.Client;
 import dto.request.CarUpdateRequestDTO;
@@ -92,13 +93,13 @@ class CarServiceIntegrationTest extends IntegrationTestBase {
 
     @Test
     @DisplayName("delete - deleting an already deleted car throws an exception")
-    void delete_whenCarAlreadyDeleted_throwsIllegalArgument() {
+    void delete_whenCarAlreadyDeleted_throwsEntityNotFound() {
         // Given
         Long id = saveCar().getId();
         carService.delete(id);
 
         // When / Then
-        assertThrows(IllegalArgumentException.class, () -> carService.delete(id));
+        assertThrows(EntityNotFoundException.class, () -> carService.delete(id));
         assertEquals(0, carRepository.count());
     }
 }

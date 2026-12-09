@@ -1,5 +1,6 @@
 package manager.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.*;
 import dto.request.AssignMechanicRequestDTO;
 import dto.request.CarRequestDTO;
@@ -256,6 +257,6 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
     /** ClientService returns DTOs, but the car needs the Client entity as its owner. */
     private Client getExistingClient(Long clientId) {
         return clientRepository.findById(clientId)
-                .orElseThrow(() -> new IllegalArgumentException("Client with id " + clientId + " does not exist"));
+                .orElseThrow(() -> new EntityNotFoundException("Client with id " + clientId + " does not exist"));
     }
 }

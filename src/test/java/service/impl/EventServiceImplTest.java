@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Event;
 import domain.EventType;
 import domain.Order;
@@ -55,6 +56,6 @@ class EventServiceImplTest {
         assertEquals(List.of(event), service.findByOrderId(12L));
 
         when(repository.findById(4L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.findById(4L));
+        assertThrows(EntityNotFoundException.class, () -> service.findById(4L));
     }
 }

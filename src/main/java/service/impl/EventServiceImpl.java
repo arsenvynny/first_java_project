@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Event;
 import domain.EventType;
 import domain.Order;
@@ -32,7 +33,7 @@ public class EventServiceImpl implements EventService {
     @Transactional(readOnly = true)
     public Event findById(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Event with id " + id + " does not exist"));
+                .orElseThrow(() -> new EntityNotFoundException("Event with id " + id + " does not exist"));
     }
 
     @Override

@@ -1,5 +1,6 @@
 package service.impl;
 
+import jakarta.persistence.EntityNotFoundException;
 import domain.Order;
 import domain.Specialization;
 import domain.Work;
@@ -63,7 +64,7 @@ class WorkServiceImplTest {
         assertThrows(IllegalArgumentException.class,
                 () -> service.update(work(null, "Valid", "1.00", "2.00")));
         when(repository.findById(9L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(EntityNotFoundException.class,
                 () -> service.update(work(9L, "Valid", "1.00", "2.00")));
         verify(repository, never()).save(any());
     }
@@ -79,8 +80,8 @@ class WorkServiceImplTest {
         verify(repository).delete(work);
 
         when(repository.findById(8L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class, () -> service.findById(8L));
-        assertThrows(IllegalArgumentException.class, () -> service.delete(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.findById(8L));
+        assertThrows(EntityNotFoundException.class, () -> service.delete(8L));
     }
 
     private static Work work(Long id, String description, String workCost, String partsCost) {
