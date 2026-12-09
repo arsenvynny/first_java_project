@@ -1,4 +1,4 @@
-package controller;
+package resource;
 
 import mapper.OrderMapper;
 import dto.request.AssignMechanicRequestDTO;
@@ -22,7 +22,7 @@ import java.util.List;
 @RequestMapping("/api/v1/orders")
 @RequiredArgsConstructor
 @Transactional
-public class OrderController {
+public class OrderResource {
 
     private final RepairOrderManager repairOrderManager;
     private final OrderService orderService;

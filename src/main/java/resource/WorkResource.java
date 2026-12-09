@@ -1,4 +1,4 @@
-package controller;
+package resource;
 
 import mapper.WorkMapper;
 import dto.response.WorkResponseDTO;
@@ -15,7 +15,7 @@ import java.util.List;
 @RequestMapping("/api/v1/works")
 @RequiredArgsConstructor
 @Transactional
-public class WorkController {
+public class WorkResource {
 
     private final RepairOrderManager repairOrderManager;
     private final WorkService workService;

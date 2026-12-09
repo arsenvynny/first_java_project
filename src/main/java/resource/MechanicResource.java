@@ -1,4 +1,4 @@
-package controller;
+package resource;
 
 import mapper.MechanicMapper;
 import dto.request.MechanicRequestDTO;
@@ -17,7 +17,7 @@ import java.util.List;
 @RequestMapping("/api/v1/mechanics")
 @RequiredArgsConstructor
 @Transactional
-public class MechanicController {
+public class MechanicResource {
 
     private final MechanicService mechanicService;
     private final MechanicMapper mechanicMapper;

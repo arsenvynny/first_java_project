@@ -1,4 +1,4 @@
-package controller;
+package resource;
 
 import dto.request.ClientRequestDTO;
 import dto.request.ClientUpdateRequestDTO;
@@ -14,7 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/clients")
 @RequiredArgsConstructor
-public class ClientController {
+public class ClientResource {
 
     private final ClientService clientService;
 

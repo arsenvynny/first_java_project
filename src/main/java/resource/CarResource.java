@@ -1,4 +1,4 @@
-package controller;
+package resource;
 
 import dto.request.CarRequestDTO;
 import dto.request.CarUpdateRequestDTO;
@@ -18,7 +18,7 @@ import java.util.List;
 @RequestMapping("/api/v1/cars")
 @RequiredArgsConstructor
 @Transactional
-public class CarController {
+public class CarResource {
 
     private final RepairOrderManager repairOrderManager;
     private final CarService carService;
