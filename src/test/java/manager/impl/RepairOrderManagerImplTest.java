@@ -12,6 +12,8 @@ import dto.response.WorkResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -162,10 +164,21 @@ class RepairOrderManagerImplTest {
         verify(eventService).record(order, EventType.WORK_ADDED, "Work 22 added to repair order");
     }
 
+    // ---------- diagnose ----------
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "CREATED")
+    void diagnose_whenOrderIsNotCreated_rejects(OrderStatus status) {
+        order.setStatus(status);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.diagnose(ORDER_ID));
+
+        assertEquals("Diagnosis can only be performed on newly created orders", ex.getMessage());
+        assertEquals(status, order.getStatus());
+    }
+
     @Test
     void diagnose_whenOrderIsCreated_updatesStateAndRecordsEvent() {
-        order.setStatus(OrderStatus.DIAGNOSED);
-        assertThrows(IllegalStateException.class, () -> manager.diagnose(ORDER_ID));
         order.setStatus(OrderStatus.CREATED);
 
         OrderResponseDTO result = manager.diagnose(ORDER_ID);
@@ -175,11 +188,32 @@ class RepairOrderManagerImplTest {
         verify(eventService).record(order, EventType.DIAGNOSED_COMPLETED, "Diagnosis completed");
     }
 
+    // ---------- approve ----------
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "DIAGNOSED")
+    void approve_whenOrderIsNotDiagnosed_rejects(OrderStatus status) {
+        order.setStatus(status);
+        order.getWorks().add(new Work());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.approve(ORDER_ID));
+
+        assertEquals("Only diagnosed orders can be approved", ex.getMessage());
+    }
+
+    @Test
+    void approve_whenOrderHasNoWorks_rejects() {
+        order.setStatus(OrderStatus.DIAGNOSED);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.approve(ORDER_ID));
+
+        assertEquals("At least one work item is required for approval", ex.getMessage());
+        assertEquals(OrderStatus.DIAGNOSED, order.getStatus());
+    }
+
     @Test
     void approve_whenOrderIsDiagnosedWithWorks_approvesAndRecordsEvent() {
-        assertThrows(IllegalStateException.class, () -> manager.approve(ORDER_ID));
         order.setStatus(OrderStatus.DIAGNOSED);
-        assertThrows(IllegalStateException.class, () -> manager.approve(ORDER_ID));
         order.getWorks().add(new Work());
 
         OrderResponseDTO result = manager.approve(ORDER_ID);
@@ -189,32 +223,66 @@ class RepairOrderManagerImplTest {
         verify(eventService).record(order, EventType.APPROVED_ORDER, "Repair order approved");
     }
 
+    // ---------- assignMechanic ----------
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "APPROVED")
+    void assignMechanic_whenOrderIsNotApproved_rejects(OrderStatus status) {
+        order.setStatus(status);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
+
+        assertEquals("A mechanic can only be assigned to an approved order", ex.getMessage());
+        verifyNoInteractions(mechanicService);
+    }
+
+    @Test
+    void assignMechanic_whenMechanicIsAlreadyAssigned_rejects() {
+        order.setStatus(OrderStatus.APPROVED);
+        Mechanic assigned = new Mechanic();
+        order.setMechanic(assigned);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
+
+        assertEquals("A mechanic has already been assigned", ex.getMessage());
+        assertSame(assigned, order.getMechanic());
+    }
+
+    @Test
+    void assignMechanic_whenMechanicIsBusy_rejects() {
+        order.setStatus(OrderStatus.APPROVED);
+        Mechanic busy = mechanic(4L, false, Specialization.CHASSIS);
+        when(mechanicService.findById(4L)).thenReturn(busy);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
+
+        assertEquals("The mechanic is busy", ex.getMessage());
+        assertNull(order.getMechanic());
+    }
+
+    @Test
+    void assignMechanic_whenMechanicLacksRequiredSpecialization_rejects() {
+        order.setStatus(OrderStatus.APPROVED);
+        order.getWorks().add(work(Specialization.CHASSIS, false));
+        Mechanic electrician = mechanic(5L, true, Specialization.ELECTRICIAN);
+        when(mechanicService.findById(5L)).thenReturn(electrician);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> manager.assignMechanic(ORDER_ID, mechanicId(5L)));
+
+        assertEquals("The mechanic does not have the required specialization", ex.getMessage());
+        assertNull(order.getMechanic());
+        assertTrue(electrician.isAvailable());
+    }
+
     @Test
     void assignMechanic_whenMechanicIsAvailableAndQualified_assignsMechanic() {
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
         order.setStatus(OrderStatus.APPROVED);
-        order.setMechanic(new Mechanic());
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
-        order.setMechanic(null);
-
-        Mechanic busy = new Mechanic();
-        busy.setAvailable(false);
-        when(mechanicService.findById(4L)).thenReturn(busy);
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(4L)));
-
-        Mechanic wrongSpecialization = new Mechanic();
-        wrongSpecialization.setAvailable(true);
-        wrongSpecialization.setSpecializationList(List.of(Specialization.ENGINE_REPAIR));
-        Work work = new Work();
-        work.setSpecialization(Specialization.CHASSIS);
-        order.getWorks().add(work);
-        when(mechanicService.findById(5L)).thenReturn(wrongSpecialization);
-        assertThrows(IllegalStateException.class, () -> manager.assignMechanic(ORDER_ID, mechanicId(5L)));
-
-        Mechanic mechanic = new Mechanic();
-        mechanic.setId(6L);
-        mechanic.setAvailable(true);
-        mechanic.setSpecializationList(List.of(Specialization.CHASSIS));
+        order.getWorks().add(work(Specialization.CHASSIS, false));
+        Mechanic mechanic = mechanic(6L, true, Specialization.CHASSIS);
         when(mechanicService.findById(6L)).thenReturn(mechanic);
 
         OrderResponseDTO result = manager.assignMechanic(ORDER_ID, mechanicId(6L));
@@ -225,11 +293,32 @@ class RepairOrderManagerImplTest {
         verify(eventService).record(order, EventType.MECHANIC_ASSIGNED, "Mechanic assigned");
     }
 
+    // ---------- makeInProgress ----------
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "APPROVED")
+    void makeInProgress_whenOrderIsNotApproved_rejects(OrderStatus status) {
+        order.setStatus(status);
+        order.setMechanic(new Mechanic());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.makeInProgress(ORDER_ID));
+
+        assertEquals("Only approved orders can be started", ex.getMessage());
+    }
+
+    @Test
+    void makeInProgress_whenNoMechanicIsAssigned_rejects() {
+        order.setStatus(OrderStatus.APPROVED);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.makeInProgress(ORDER_ID));
+
+        assertEquals("A mechanic must be assigned before work can start", ex.getMessage());
+        assertEquals(OrderStatus.APPROVED, order.getStatus());
+    }
+
     @Test
     void makeInProgress_whenOrderIsApprovedAndAssigned_startsWork() {
-        assertThrows(IllegalStateException.class, () -> manager.makeInProgress(ORDER_ID));
         order.setStatus(OrderStatus.APPROVED);
-        assertThrows(IllegalStateException.class, () -> manager.makeInProgress(ORDER_ID));
         order.setMechanic(new Mechanic());
 
         OrderResponseDTO result = manager.makeInProgress(ORDER_ID);
@@ -239,19 +328,50 @@ class RepairOrderManagerImplTest {
         verify(eventService).record(order, EventType.START_WORKS, "Work started");
     }
 
+    // ---------- markWorkDone ----------
+
+    @Test
+    void markWorkDone_whenWorkHasNoOrder_rejects() {
+        Work work = work(Specialization.CHASSIS, false);
+        when(workService.findById(WORK_ID)).thenReturn(work);
+
+        assertThrows(IllegalStateException.class, () -> manager.markWorkDone(WORK_ID));
+
+        assertFalse(work.isCompleted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "IN_PROGRESS")
+    void markWorkDone_whenOrderIsNotInProgress_rejects(OrderStatus status) {
+        order.setStatus(status);
+        Work work = work(Specialization.CHASSIS, false);
+        work.setOrder(order);
+        when(workService.findById(WORK_ID)).thenReturn(work);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.markWorkDone(WORK_ID));
+
+        assertEquals("Work can only be completed while its order is in progress", ex.getMessage());
+        assertFalse(work.isCompleted());
+    }
+
+    @Test
+    void markWorkDone_whenWorkIsAlreadyCompleted_rejects() {
+        order.setStatus(OrderStatus.IN_PROGRESS);
+        Work work = work(Specialization.CHASSIS, true);
+        work.setOrder(order);
+        when(workService.findById(WORK_ID)).thenReturn(work);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.markWorkDone(WORK_ID));
+
+        assertEquals("This work item has already been completed", ex.getMessage());
+    }
+
     @Test
     void markWorkDone_whenOrderIsInProgress_marksWorkCompleted() {
-        Work work = new Work();
-        work.setId(WORK_ID);
-        when(workService.findById(WORK_ID)).thenReturn(work);
-        assertThrows(IllegalStateException.class, () -> manager.markWorkDone(WORK_ID));
-        work.setOrder(order);
-        order.setStatus(OrderStatus.DIAGNOSED);
-        assertThrows(IllegalStateException.class, () -> manager.markWorkDone(WORK_ID));
         order.setStatus(OrderStatus.IN_PROGRESS);
-        work.setCompleted(true);
-        assertThrows(IllegalStateException.class, () -> manager.markWorkDone(WORK_ID));
-        work.setCompleted(false);
+        Work work = work(Specialization.CHASSIS, false);
+        work.setOrder(order);
+        when(workService.findById(WORK_ID)).thenReturn(work);
 
         WorkResponseDTO result = manager.markWorkDone(WORK_ID);
 
@@ -259,22 +379,40 @@ class RepairOrderManagerImplTest {
         assertTrue(result.completed());
     }
 
+    // ---------- complete ----------
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "IN_PROGRESS")
+    void complete_whenOrderIsNotInProgress_rejects(OrderStatus status) {
+        order.setStatus(status);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.complete(ORDER_ID));
+
+        assertEquals("Only in-progress orders can be completed", ex.getMessage());
+    }
+
+    @Test
+    void complete_whenSomeWorkIsNotDone_rejectsAndKeepsMechanicBusy() {
+        order.setStatus(OrderStatus.IN_PROGRESS);
+        Mechanic mechanic = mechanic(6L, false, Specialization.CHASSIS);
+        order.setMechanic(mechanic);
+        order.getWorks().addAll(List.of(work(Specialization.CHASSIS, true), work(Specialization.CHASSIS, false)));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.complete(ORDER_ID));
+
+        assertEquals("Not all work items have been completed", ex.getMessage());
+        assertEquals(OrderStatus.IN_PROGRESS, order.getStatus());
+        assertFalse(mechanic.isAvailable());
+    }
+
     @Test
     void complete_whenAllWorkIsDone_completesOrderAndReleasesMechanic() {
-        assertThrows(IllegalStateException.class, () -> manager.complete(ORDER_ID));
         order.setStatus(OrderStatus.IN_PROGRESS);
-        Mechanic mechanic = new Mechanic();
-        mechanic.setAvailable(false);
+        Mechanic mechanic = mechanic(6L, false, Specialization.CHASSIS);
         order.setMechanic(mechanic);
-        Work work = new Work();
-        work.setCompleted(false);
-        work.setWorkCost(BigDecimal.ZERO);
-        work.setAutoPartsCost(BigDecimal.ZERO);
-        order.getWorks().add(work);
-        assertThrows(IllegalStateException.class, () -> manager.complete(ORDER_ID));
-
-        work.setCompleted(true);
+        order.getWorks().add(work(Specialization.CHASSIS, true));
         when(pricePolicy.getTotalPrice(any(OrderPriceInfo.class))).thenReturn(new BigDecimal("125.00"));
+
         OrderResponseDTO result = manager.complete(ORDER_ID);
 
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
@@ -285,12 +423,17 @@ class RepairOrderManagerImplTest {
         verify(eventService).record(order, EventType.COMPLETED_ALL_WORKS, "Repair order completed");
     }
 
-    @Test
-    void cancel_whenOrderIsTerminal_rejectsCancellation() {
-        order.setStatus(OrderStatus.COMPLETED);
-        assertThrows(IllegalStateException.class, () -> manager.cancel(ORDER_ID));
-        order.setStatus(OrderStatus.CANCELLED);
-        assertThrows(IllegalStateException.class, () -> manager.cancel(ORDER_ID));
+    // ---------- cancel ----------
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = {"COMPLETED", "CANCELLED"})
+    void cancel_whenOrderIsFinished_rejects(OrderStatus status) {
+        order.setStatus(status);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> manager.cancel(ORDER_ID));
+
+        assertEquals("This order cannot be cancelled", ex.getMessage());
+        verifyNoInteractions(workService);
     }
 
     @Test
@@ -384,5 +527,22 @@ class RepairOrderManagerImplTest {
 
     private static AssignMechanicRequestDTO mechanicId(Long id) {
         return new AssignMechanicRequestDTO(id);
+    }
+
+    private static Mechanic mechanic(Long id, boolean available, Specialization specialization) {
+        Mechanic mechanic = new Mechanic();
+        mechanic.setId(id);
+        mechanic.setAvailable(available);
+        mechanic.setSpecializationList(List.of(specialization));
+        return mechanic;
+    }
+
+    private static Work work(Specialization specialization, boolean completed) {
+        Work work = new Work();
+        work.setSpecialization(specialization);
+        work.setCompleted(completed);
+        work.setWorkCost(new BigDecimal("50.00"));
+        work.setAutoPartsCost(new BigDecimal("10.00"));
+        return work;
     }
 }
