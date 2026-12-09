@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import java.util.TimeZone;
 
 @SpringBootApplication(scanBasePackages = {
-        "app", "config", "controller", "mapper", "pricing", "repository", "service", "manager"
+        "app", "config", "controller", "exception", "mapper", "pricing", "repository", "service", "manager"
 })
 @EntityScan(basePackages = {"domain"})
 @EnableJpaRepositories("repository")
