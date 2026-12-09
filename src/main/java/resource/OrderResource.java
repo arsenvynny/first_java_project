@@ -5,6 +5,7 @@ import dto.request.AssignMechanicRequestDTO;
 import dto.request.OrderUpdateRequestDTO;
 import dto.request.OrderRequestDTO;
 import dto.request.WorkRequestDTO;
+import dto.response.OrderPriceResponseDTO;
 import dto.response.OrderResponseDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -61,6 +62,13 @@ public class OrderResource {
     }
 
     // Repair workflow steps: each one changes the order and returns its new state.
+
+    @GetMapping("/{id}/price")
+    @ResponseStatus(HttpStatus.OK)
+    @Transactional(readOnly = true)
+    public OrderPriceResponseDTO getPrice(@PathVariable Long id) {
+        return new OrderPriceResponseDTO(id, repairOrderManager.getCommercialOrderPrice(id));
+    }
 
     @PostMapping("/{id}/diagnose")
     @ResponseStatus(HttpStatus.OK)
