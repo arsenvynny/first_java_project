@@ -3,13 +3,12 @@ package mapper;
 import domain.Work;
 import dto.request.WorkRequestDTO;
 import dto.response.WorkResponseDTO;
+import org.springframework.stereotype.Component;
 
-public final class WorkMapper {
+@Component
+public class WorkMapper {
 
-    private WorkMapper() {
-    }
-
-    public static Work toEntity(WorkRequestDTO dto) {
+    public Work toEntity(WorkRequestDTO dto) {
         Work work = new Work();
         work.setDescription(dto.description());
         work.setWorkCost(dto.workCost());
@@ -18,7 +17,7 @@ public final class WorkMapper {
         return work;
     }
 
-    public static WorkResponseDTO toDto(Work work) {
+    public WorkResponseDTO toDto(Work work) {
         return new WorkResponseDTO(
                 work.getId(),
                 work.getDescription(),

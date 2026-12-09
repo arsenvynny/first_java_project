@@ -21,6 +21,7 @@ public class CarController {
 
     private final RepairOrderManager repairOrderManager;
     private final CarService carService;
+    private final CarMapper carMapper;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -32,7 +33,7 @@ public class CarController {
     @Transactional(readOnly = true)
     public CarResponseDTO findById(@PathVariable Long id) {
 
-        return CarMapper.toDto(carService.findById(id));
+        return carMapper.toDto(carService.findById(id));
     }
 
     @GetMapping
@@ -40,7 +41,7 @@ public class CarController {
     public List<CarResponseDTO> findAll() {
         return carService.findAll()
                 .stream()
-                .map(CarMapper::toDto)
+                .map(carMapper::toDto)
                 .toList();
     }
 

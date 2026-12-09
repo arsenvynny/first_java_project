@@ -1,6 +1,7 @@
 package service;
 
 import dto.request.ClientRequestDTO;
+import dto.request.ClientUpdateRequestDTO;
 import dto.response.ClientResponseDTO;
 
 import java.util.List;
@@ -12,7 +13,7 @@ public interface ClientService {
 
     List<ClientResponseDTO> findAll();
 
-    ClientResponseDTO update(Long id, ClientRequestDTO request);
+    ClientResponseDTO update(ClientUpdateRequestDTO request);
 
     void delete(Long id);
 }

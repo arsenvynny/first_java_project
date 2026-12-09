@@ -39,12 +39,15 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
     private final MechanicService mechanicService;
     private final OrderService orderService;
     private final WorkService workService;
+    private final CarMapper carMapper;
+    private final OrderMapper orderMapper;
+    private final WorkMapper workMapper;
 
     @Override
     public CarResponseDTO createCar(CarRequestDTO request) {
-        Car car = CarMapper.toEntity(request);
+        Car car = carMapper.toEntity(request);
         car.setOwner(getExistingClient(request.ownerId()));
-        return CarMapper.toDto(carService.create(car));
+        return carMapper.toDto(carService.create(car));
     }
 
     @Override
@@ -54,7 +57,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         order.setPriority(request.priority());
         Order createdOrder = orderService.create(order);
         addEvent(createdOrder, "Repair order created", EventType.CREATED_ORDER);
-        return OrderMapper.toDto(createdOrder);
+        return orderMapper.toDto(createdOrder);
     }
 
     @Override
@@ -65,14 +68,14 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         }
 
         works.stream()
-                .map(WorkMapper::toEntity)
+                .map(workMapper::toEntity)
                 .map(workService::create)
                 .forEach(saved -> {
                     saved.setOrder(order);
                     order.getWorks().add(saved);
                     addEvent(order, "Work " + saved.getId() + " added to repair order", EventType.WORK_ADDED);
                 });
-        return OrderMapper.toDto(order);
+        return orderMapper.toDto(order);
     }
 
     @Override
@@ -83,7 +86,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         }
         order.setStatus(OrderStatus.DIAGNOSED);
         addEvent(order, "Diagnosis completed", EventType.DIAGNOSED_COMPLETED);
-        return OrderMapper.toDto(order);
+        return orderMapper.toDto(order);
     }
 
     @Override
@@ -97,7 +100,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         }
         order.setStatus(OrderStatus.APPROVED);
         addEvent(order, "Repair order approved", EventType.APPROVED_ORDER);
-        return OrderMapper.toDto(order);
+        return orderMapper.toDto(order);
     }
 
     @Override
@@ -124,7 +127,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         order.setMechanic(mechanic);
         mechanic.setAvailable(false);
         addEvent(order, "Mechanic assigned", EventType.MECHANIC_ASSIGNED);
-        return OrderMapper.toDto(order);
+        return orderMapper.toDto(order);
     }
 
     @Override
@@ -138,7 +141,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         }
         order.setStatus(OrderStatus.IN_PROGRESS);
         addEvent(order, "Work started", EventType.START_WORKS);
-        return OrderMapper.toDto(order);
+        return orderMapper.toDto(order);
     }
 
     @Override
@@ -152,7 +155,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
             throw new IllegalStateException("This work item has already been completed");
         }
         work.setCompleted(true);
-        return WorkMapper.toDto(work);
+        return workMapper.toDto(work);
     }
 
     @Override
@@ -170,7 +173,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
         order.setFinalCost(getCommercialOrderPrice(order));
         order.setCompletedAt(LocalDateTime.now());
         addEvent(order, "Repair order completed", EventType.COMPLETED_ALL_WORKS);
-        return OrderMapper.toDto(order);
+        return orderMapper.toDto(order);
     }
 
     @Override
@@ -202,7 +205,7 @@ public class RepairOrderManagerImpl implements RepairOrderManager {
             order.getMechanic().setAvailable(true);
         }
         addEvent(order, "Repair order cancelled", EventType.CANCELLED_ORDER);
-        return OrderMapper.toDto(order);
+        return orderMapper.toDto(order);
     }
 
     @Override

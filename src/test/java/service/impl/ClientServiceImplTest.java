@@ -2,6 +2,7 @@ package service.impl;
 
 import domain.Client;
 import dto.request.ClientRequestDTO;
+import dto.request.ClientUpdateRequestDTO;
 import dto.response.ClientResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import mapper.ClientMapper;
 import repository.ClientRepository;
 
 import java.util.List;
@@ -26,7 +28,7 @@ class ClientServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new ClientServiceImpl(repository);
+        service = new ClientServiceImpl(repository, new ClientMapper());
     }
 
     @Test
@@ -51,11 +53,12 @@ class ClientServiceImplTest {
         Client client = new Client(5L, "Ada", "Lovelace");
         when(repository.findById(5L)).thenReturn(Optional.of(client));
 
-        ClientResponseDTO updated = service.update(5L, new ClientRequestDTO(" Grace ", " Hopper "));
+        ClientResponseDTO updated = service.update(new ClientUpdateRequestDTO(5L, " Grace ", " Hopper "));
 
         assertEquals(new ClientResponseDTO(5L, "Grace", "Hopper"), updated);
         assertEquals("Grace", client.getName());
         assertEquals("Hopper", client.getSurName());
+        verify(repository).save(client);
     }
 
     @Test
@@ -63,7 +66,7 @@ class ClientServiceImplTest {
         when(repository.findById(4L)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.update(4L, new ClientRequestDTO("Ada", "Lovelace")));
+                () -> service.update(new ClientUpdateRequestDTO(4L, "Ada", "Lovelace")));
     }
 
     @Test

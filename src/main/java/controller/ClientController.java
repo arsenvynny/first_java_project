@@ -1,6 +1,7 @@
 package controller;
 
 import dto.request.ClientRequestDTO;
+import dto.request.ClientUpdateRequestDTO;
 import dto.response.ClientResponseDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,9 +34,9 @@ public class ClientController {
         return clientService.findAll();
     }
 
-    @PutMapping("/{id}")
-    public ClientResponseDTO updateClient(@PathVariable Long id, @Valid @RequestBody ClientRequestDTO request) {
-        return clientService.update(id, request);
+    @PutMapping
+    public ClientResponseDTO updateClient(@Valid @RequestBody ClientUpdateRequestDTO request) {
+        return clientService.update(request);
     }
 
     @DeleteMapping("/{id}")

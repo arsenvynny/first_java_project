@@ -25,6 +25,7 @@ public class OrderController {
 
     private final RepairOrderManager repairOrderManager;
     private final OrderService orderService;
+    private final OrderMapper orderMapper;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -35,13 +36,13 @@ public class OrderController {
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public OrderResponseDTO findById(@PathVariable Long id) {
-        return OrderMapper.toDto(orderService.findById(id));
+        return orderMapper.toDto(orderService.findById(id));
     }
 
     @GetMapping
     @Transactional(readOnly = true)
     public List<OrderResponseDTO> findAll() {
-        return orderService.findAll().stream().map(OrderMapper::toDto).toList();
+        return orderService.findAll().stream().map(orderMapper::toDto).toList();
     }
 
     @DeleteMapping("/{id}")

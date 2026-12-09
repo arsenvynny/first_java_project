@@ -3,20 +3,19 @@ package mapper;
 import domain.Client;
 import dto.request.ClientRequestDTO;
 import dto.response.ClientResponseDTO;
+import org.springframework.stereotype.Component;
 
-public final class ClientMapper {
+@Component
+public class ClientMapper {
 
-    private ClientMapper() {
-    }
-
-    public static Client toEntity(ClientRequestDTO dto) {
+    public Client toEntity(ClientRequestDTO dto) {
         Client client = new Client();
         client.setName(dto.name());
         client.setSurName(dto.surname());
         return client;
     }
 
-    public static ClientResponseDTO toDto(Client client) {
+    public ClientResponseDTO toDto(Client client) {
         if (client == null) {
             return null;
         }

@@ -19,23 +19,24 @@ import java.util.List;
 public class MechanicController {
 
     private final MechanicService mechanicService;
+    private final MechanicMapper mechanicMapper;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MechanicResponseDTO createMechanic(@Valid @RequestBody MechanicRequestDTO request) {
-        return MechanicMapper.toDto(mechanicService.create(MechanicMapper.toEntity(request)));
+        return mechanicMapper.toDto(mechanicService.create(mechanicMapper.toEntity(request)));
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public MechanicResponseDTO findById(@PathVariable Long id) {
-        return MechanicMapper.toDto(mechanicService.findById(id));
+        return mechanicMapper.toDto(mechanicService.findById(id));
     }
 
     @GetMapping
     @Transactional(readOnly = true)
     public List<MechanicResponseDTO> findAll() {
-        return mechanicService.findAll().stream().map(MechanicMapper::toDto).toList();
+        return mechanicService.findAll().stream().map(mechanicMapper::toDto).toList();
     }
 
     @DeleteMapping("/{id}")

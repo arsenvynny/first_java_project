@@ -3,14 +3,17 @@ package mapper;
 import domain.Car;
 import dto.request.CarRequestDTO;
 import dto.response.CarResponseDTO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
-public final class CarMapper {
+@Component
+@RequiredArgsConstructor
+public class CarMapper {
 
-    private CarMapper() {
-    }
+    private final ClientMapper clientMapper;
 
     /** The owner is not set here: RepairOrderManager loads it by ownerId. */
-    public static Car toEntity(CarRequestDTO dto) {
+    public Car toEntity(CarRequestDTO dto) {
         Car car = new Car();
         car.setMark(dto.mark());
         car.setModel(dto.model());
@@ -19,7 +22,7 @@ public final class CarMapper {
         return car;
     }
 
-    public static CarResponseDTO toDto(Car car) {
+    public CarResponseDTO toDto(Car car) {
         if (car == null) {
             return null;
         }
@@ -29,7 +32,7 @@ public final class CarMapper {
                 car.getModel(),
                 car.getYear(),
                 car.getVinCode(),
-                ClientMapper.toDto(car.getOwner())
+                clientMapper.toDto(car.getOwner())
         );
     }
 }

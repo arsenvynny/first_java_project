@@ -2,6 +2,7 @@ package service.impl;
 
 import domain.Client;
 import dto.request.ClientRequestDTO;
+import dto.request.ClientUpdateRequestDTO;
 import dto.response.ClientResponseDTO;
 import lombok.RequiredArgsConstructor;
 import mapper.ClientMapper;
@@ -12,56 +13,55 @@ import service.ClientService;
 
 import java.util.List;
 
-/** Field rules (not blank, max length) are checked on ClientRequestDTO by @Valid in the controller. */
+/** Field rules (not blank, max length) are checked on the request DTOs by @Valid in the controller. */
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class ClientServiceImpl implements ClientService {
-    private final ClientRepository repository;
+    private final ClientRepository clientRepository;
+    private final ClientMapper clientMapper;
 
     @Override
     public ClientResponseDTO create(ClientRequestDTO request) {
-        Client client = ClientMapper.toEntity(request);
-        stripNames(client);
-        return ClientMapper.toDto(repository.save(client));
+        Client client = clientMapper.toEntity(request);
+        client.setName(client.getName().strip());
+        client.setSurName(client.getSurName().strip());
+        return clientMapper.toDto(clientRepository.save(client));
     }
 
     @Override
     @Transactional(readOnly = true)
     public ClientResponseDTO findById(Long id) {
-        return ClientMapper.toDto(getExistingClient(id));
+        return clientMapper.toDto(getClientById(id));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ClientResponseDTO> findAll() {
-        return repository.findAll().stream()
-                .map(ClientMapper::toDto)
+        return clientRepository.findAll().stream()
+                .map(clientMapper::toDto)
                 .toList();
     }
 
     @Override
-    public ClientResponseDTO update(Long id, ClientRequestDTO request) {
-        Client client = getExistingClient(id);
-        client.setName(request.name());
-        client.setSurName(request.surname());
-        stripNames(client);
-        return ClientMapper.toDto(client);
+    public ClientResponseDTO update(ClientUpdateRequestDTO request) {
+        Client client = getClientById(request.id());
+
+        client.setName(request.name().strip());
+        client.setSurName(request.surname().strip());
+
+        clientRepository.save(client);
+
+        return clientMapper.toDto(client);
     }
 
     @Override
     public void delete(Long id) {
-        repository.delete(getExistingClient(id));
+        clientRepository.delete(getClientById(id));
     }
 
-    private Client getExistingClient(Long id) {
-        return repository.findById(id)
+    private Client getClientById(Long id) {
+        return clientRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Client with id " + id + " does not exist"));
-    }
-
-    /** Removes spaces around the name and surname before they are saved. */
-    private static void stripNames(Client client) {
-        client.setName(client.getName().strip());
-        client.setSurName(client.getSurName().strip());
     }
 }

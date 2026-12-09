@@ -19,17 +19,18 @@ public class WorkController {
 
     private final RepairOrderManager repairOrderManager;
     private final WorkService workService;
+    private final WorkMapper workMapper;
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public WorkResponseDTO findById(@PathVariable Long id) {
-        return WorkMapper.toDto(workService.findById(id));
+        return workMapper.toDto(workService.findById(id));
     }
 
     @GetMapping
     @Transactional(readOnly = true)
     public List<WorkResponseDTO> findAll() {
-        return workService.findAll().stream().map(WorkMapper::toDto).toList();
+        return workService.findAll().stream().map(workMapper::toDto).toList();
     }
 
     @PostMapping("/{id}/done")

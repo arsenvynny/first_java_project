@@ -2,22 +2,28 @@ package mapper;
 
 import domain.Order;
 import dto.response.OrderResponseDTO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 
 /** There is no toEntity: an order is created by RepairOrderManager from carId and priority. */
-public final class OrderMapper {
+@Component
+@RequiredArgsConstructor
+public class OrderMapper {
 
-    private OrderMapper() {
-    }
+    private final CarMapper carMapper;
+    private final MechanicMapper mechanicMapper;
+    private final WorkMapper workMapper;
+    private final EventMapper eventMapper;
 
-    public static OrderResponseDTO toDto(Order order) {
+    public OrderResponseDTO toDto(Order order) {
         return new OrderResponseDTO(
                 order.getId(),
                 order.getStatus(),
                 order.getPriority(),
-                CarMapper.toDto(order.getCar()),
-                MechanicMapper.toDto(order.getMechanic()),
-                order.getWorks().stream().map(WorkMapper::toDto).toList(),
-                order.getEvents().stream().map(EventMapper::toDto).toList(),
+                carMapper.toDto(order.getCar()),
+                mechanicMapper.toDto(order.getMechanic()),
+                order.getWorks().stream().map(workMapper::toDto).toList(),
+                order.getEvents().stream().map(eventMapper::toDto).toList(),
                 order.getFinalCost(),
                 order.getCompletedAt(),
                 order.getVersion()

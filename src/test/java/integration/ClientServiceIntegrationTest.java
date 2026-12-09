@@ -2,6 +2,7 @@ package integration;
 
 import domain.Client;
 import dto.request.ClientRequestDTO;
+import dto.request.ClientUpdateRequestDTO;
 import dto.response.ClientResponseDTO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class ClientServiceIntegrationTest extends IntegrationTestBase {
         Long id = saveClient("Ada", "Lovelace").getId();
 
         // When
-        ClientResponseDTO updated = clientService.update(id, new ClientRequestDTO(" Augusta ", " King "));
+        ClientResponseDTO updated = clientService.update(new ClientUpdateRequestDTO(id, " Augusta ", " King "));
 
         // Then
         assertEquals("Augusta", updated.name());

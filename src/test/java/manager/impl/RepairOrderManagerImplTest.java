@@ -14,7 +14,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import mapper.*;
 import pricing.OrderPriceInfo;
 import pricing.PricePolicy;
 import repository.ClientRepository;
@@ -47,6 +49,14 @@ class RepairOrderManagerImplTest {
     private OrderService orderService;
     @Mock
     private WorkService workService;
+    // Real mappers: the manager returns DTOs built from the entities it changed.
+    @Spy
+    private WorkMapper workMapper = new WorkMapper();
+    @Spy
+    private CarMapper carMapper = new CarMapper(new ClientMapper());
+    @Spy
+    private OrderMapper orderMapper =
+            new OrderMapper(carMapper, new MechanicMapper(), workMapper, new EventMapper());
     @InjectMocks
     private RepairOrderManagerImpl manager;
 
