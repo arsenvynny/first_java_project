@@ -1,9 +1,14 @@
 package service.impl;
 
 import domain.*;
+import dto.request.OrderUpdateRequestDTO;
+import dto.response.OrderResponseDTO;
+import mapper.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import repository.OrderRepository;
@@ -26,7 +31,8 @@ class OrderServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderServiceImpl(orders, works);
+        service = new OrderServiceImpl(orders, works,
+                new OrderMapper(new CarMapper(new ClientMapper()), new MechanicMapper(), new WorkMapper(), new EventMapper()));
     }
 
     @Test
@@ -41,34 +47,46 @@ class OrderServiceImplTest {
     }
 
     @Test
-    void update_whenOrderExists_changesCarReferenceAndPriority() {
-        Car oldCar = car(1L);
-        Order existing = order(9L, oldCar, Priority.NORMAL);
+    void update_whenOrderIsActive_changesOnlyPriority() {
+        Car car = car(1L);
+        Order existing = order(9L, car, Priority.NORMAL);
         existing.setStatus(OrderStatus.APPROVED);
         Mechanic assigned = new Mechanic();
         existing.setMechanic(assigned);
         Work existingWork = new Work();
         existing.setWorks(new ArrayList<>(List.of(existingWork)));
-        Order changes = order(9L, car(2L), Priority.URGED);
         when(orders.findById(9L)).thenReturn(Optional.of(existing));
-        when(orders.save(existing)).thenReturn(existing);
 
-        assertSame(existing, service.update(changes));
-        assertSame(changes.getCar(), existing.getCar());
-        assertEquals(Priority.URGED, existing.getPriority());
-        assertEquals(OrderStatus.APPROVED, existing.getStatus());
+        OrderResponseDTO updated = service.update(new OrderUpdateRequestDTO(9L, Priority.URGED));
+
+        assertEquals(Priority.URGED, updated.priority());
+        assertEquals(OrderStatus.APPROVED, updated.status());
+        assertSame(car, existing.getCar());
         assertSame(assigned, existing.getMechanic());
         assertEquals(List.of(existingWork), existing.getWorks());
         verify(orders).save(existing);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = {"COMPLETED", "CANCELLED"})
+    void update_whenOrderIsFinished_rejectsChange(OrderStatus status) {
+        Order finished = order(9L, car(1L), Priority.NORMAL);
+        finished.setStatus(status);
+        when(orders.findById(9L)).thenReturn(Optional.of(finished));
+
+        assertThrows(IllegalStateException.class,
+                () -> service.update(new OrderUpdateRequestDTO(9L, Priority.URGED)));
+
+        assertEquals(Priority.NORMAL, finished.getPriority());
+        verify(orders, never()).save(any());
+    }
+
     @Test
-    void update_whenIdIsMissingOrOrderIsUnknown_rejectsUpdate() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(order(null, car(3L), Priority.NORMAL)));
+    void update_whenOrderIsUnknown_rejectsUpdate() {
         when(orders.findById(9L)).thenReturn(Optional.empty());
+
         assertThrows(IllegalArgumentException.class,
-                () -> service.update(order(9L, car(2L), Priority.NORMAL)));
+                () -> service.update(new OrderUpdateRequestDTO(9L, Priority.NORMAL)));
 
         verify(orders, never()).save(any());
     }

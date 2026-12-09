@@ -2,6 +2,7 @@ package controller;
 
 import mapper.MechanicMapper;
 import dto.request.MechanicRequestDTO;
+import dto.request.MechanicUpdateRequestDTO;
 import dto.response.MechanicResponseDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,11 @@ public class MechanicController {
     @Transactional(readOnly = true)
     public List<MechanicResponseDTO> findAll() {
         return mechanicService.findAll().stream().map(mechanicMapper::toDto).toList();
+    }
+
+    @PutMapping
+    public MechanicResponseDTO updateMechanic(@Valid @RequestBody MechanicUpdateRequestDTO request) {
+        return mechanicService.update(request);
     }
 
     @DeleteMapping("/{id}")

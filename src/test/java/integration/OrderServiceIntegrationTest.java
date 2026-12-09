@@ -1,6 +1,8 @@
 package integration;
 
 import domain.*;
+import dto.request.OrderUpdateRequestDTO;
+import dto.response.OrderResponseDTO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,16 +50,31 @@ class OrderServiceIntegrationTest extends IntegrationTestBase {
     void update_whenOrderExists_newPriorityIsPersisted() {
         // Given
         Order order = saveOrder(OrderStatus.CREATED, Priority.NORMAL);
-        order.setPriority(Priority.URGED);
 
         // When
-        Order updated = orderService.update(order);
+        OrderResponseDTO updated = orderService.update(new OrderUpdateRequestDTO(order.getId(), Priority.URGED));
 
         // Then
-        assertEquals(Priority.URGED, updated.getPriority());
+        assertEquals(Priority.URGED, updated.priority());
 
         Order fromDb = orderRepository.findById(order.getId()).orElseThrow();
         assertEquals(Priority.URGED, fromDb.getPriority());
+        assertEquals(OrderStatus.CREATED, fromDb.getStatus());
+    }
+
+    @Test
+    @DisplayName("update - a completed order cannot be changed, DB keeps the old priority")
+    void update_whenOrderIsCompleted_rejectedAndNothingChanges() {
+        // Given
+        Order order = saveOrder(OrderStatus.COMPLETED, Priority.NORMAL);
+
+        // When / Then
+        assertThrows(IllegalStateException.class,
+                () -> orderService.update(new OrderUpdateRequestDTO(order.getId(), Priority.URGED)));
+
+        Order fromDb = orderRepository.findById(order.getId()).orElseThrow();
+        assertEquals(Priority.NORMAL, fromDb.getPriority());
+        assertEquals(OrderStatus.COMPLETED, fromDb.getStatus());
     }
 
     @Test

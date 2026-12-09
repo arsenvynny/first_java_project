@@ -2,6 +2,8 @@ package integration;
 
 import domain.Car;
 import domain.Client;
+import dto.request.CarUpdateRequestDTO;
+import dto.response.CarResponseDTO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,21 +56,25 @@ class CarServiceIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("update - strips spaces and saves the new model and year to DB")
+    @DisplayName("update - strips spaces, saves the new model and year, keeps VIN and owner")
     void update_whenCarExists_newValuesArePersisted() {
         // Given
         Client owner = saveClient("Ada", "Lovelace");
         Car car = saveCar(owner);
 
         // When
-        Car updated = carService.update(new Car(car.getId(), " Accord ", "Honda", 2022, owner, car.getVinCode()));
+        CarResponseDTO updated = carService.update(new CarUpdateRequestDTO(car.getId(), "Honda", " Accord ", 2022));
 
         // Then
-        assertEquals("Accord", updated.getModel());
+        assertEquals("Accord", updated.model());
 
-        Car fromDb = carRepository.findById(car.getId()).orElseThrow();
-        assertEquals("Accord", fromDb.getModel());
-        assertEquals(2022, fromDb.getYear());
+        inTransaction(() -> {
+            Car fromDb = carRepository.findById(car.getId()).orElseThrow();
+            assertEquals("Accord", fromDb.getModel());
+            assertEquals(2022, fromDb.getYear());
+            assertEquals(car.getVinCode(), fromDb.getVinCode());
+            assertEquals(owner.getId(), fromDb.getOwner().getId());
+        });
     }
 
     @Test

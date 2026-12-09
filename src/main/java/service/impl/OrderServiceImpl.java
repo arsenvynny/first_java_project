@@ -1,7 +1,11 @@
 package service.impl;
 
 import domain.Order;
+import domain.OrderStatus;
+import dto.request.OrderUpdateRequestDTO;
+import dto.response.OrderResponseDTO;
 import lombok.RequiredArgsConstructor;
+import mapper.OrderMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import repository.OrderRepository;
@@ -16,6 +20,7 @@ import java.util.List;
 public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final WorkRepository workRepository;
+    private final OrderMapper orderMapper;
 
     @Override
     public Order create(Order order) {
@@ -23,15 +28,17 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public Order update(Order order) {
-        if (order.getId() == null) {
-            throw new IllegalArgumentException("A persisted order must be specified for update");
+    public OrderResponseDTO update(OrderUpdateRequestDTO request) {
+        Order order = findById(request.id());
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalStateException("A completed or cancelled order cannot be changed");
         }
 
-        Order existing = findById(order.getId());
-        existing.setCar(order.getCar());
-        existing.setPriority(order.getPriority());
-        return orderRepository.save(existing);
+        order.setPriority(request.priority());
+
+        orderRepository.save(order);
+
+        return orderMapper.toDto(order);
     }
 
     @Override

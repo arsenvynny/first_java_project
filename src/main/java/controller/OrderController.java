@@ -2,6 +2,7 @@ package controller;
 
 import mapper.OrderMapper;
 import dto.request.AssignMechanicRequestDTO;
+import dto.request.OrderUpdateRequestDTO;
 import dto.request.OrderRequestDTO;
 import dto.request.WorkRequestDTO;
 import dto.response.OrderResponseDTO;
@@ -43,6 +44,11 @@ public class OrderController {
     @Transactional(readOnly = true)
     public List<OrderResponseDTO> findAll() {
         return orderService.findAll().stream().map(orderMapper::toDto).toList();
+    }
+
+    @PutMapping
+    public OrderResponseDTO updateOrder(@Valid @RequestBody OrderUpdateRequestDTO request) {
+        return orderService.update(request);
     }
 
     @DeleteMapping("/{id}")

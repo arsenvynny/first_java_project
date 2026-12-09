@@ -1,6 +1,7 @@
 package controller;
 
 import dto.request.CarRequestDTO;
+import dto.request.CarUpdateRequestDTO;
 import dto.response.CarResponseDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,11 @@ public class CarController {
                 .stream()
                 .map(carMapper::toDto)
                 .toList();
+    }
+
+    @PutMapping
+    public CarResponseDTO updateCar(@Valid @RequestBody CarUpdateRequestDTO request) {
+        return carService.update(request);
     }
 
     @DeleteMapping("/{id}")

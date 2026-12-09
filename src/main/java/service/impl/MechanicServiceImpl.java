@@ -1,12 +1,16 @@
 package service.impl;
 
 import domain.Mechanic;
+import dto.request.MechanicUpdateRequestDTO;
+import dto.response.MechanicResponseDTO;
 import lombok.RequiredArgsConstructor;
+import mapper.MechanicMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import repository.MechanicRepository;
 import service.MechanicService;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -14,6 +18,7 @@ import java.util.List;
 @Transactional
 public class MechanicServiceImpl implements MechanicService {
     private final MechanicRepository repository;
+    private final MechanicMapper mechanicMapper;
 
     @Override
     public Mechanic create(Mechanic mechanic) {
@@ -23,16 +28,16 @@ public class MechanicServiceImpl implements MechanicService {
     }
 
     @Override
-    public Mechanic update(Mechanic mechanic) {
-        stripName(mechanic);
+    public MechanicResponseDTO update(MechanicUpdateRequestDTO request) {
+        Mechanic mechanic = findById(request.id());
+
+        mechanic.setName(request.name().strip());
+        mechanic.setSpecializationList(new ArrayList<>(request.specializations()));
         checkSpecializationsAreUnique(mechanic);
-        if (mechanic.getId() == null) {
-            throw new IllegalArgumentException("A persisted mechanic must be specified for update");
-        }
-        Mechanic existing = findById(mechanic.getId());
-        existing.setName(mechanic.getName());
-        existing.setSpecializationList(mechanic.getSpecializationList());
-        return repository.save(existing);
+
+        repository.save(mechanic);
+
+        return mechanicMapper.toDto(mechanic);
     }
 
     @Override

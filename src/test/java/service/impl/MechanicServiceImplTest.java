@@ -2,6 +2,9 @@ package service.impl;
 
 import domain.Mechanic;
 import domain.Specialization;
+import dto.request.MechanicUpdateRequestDTO;
+import dto.response.MechanicResponseDTO;
+import mapper.MechanicMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,7 +27,7 @@ class MechanicServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new MechanicServiceImpl(repository);
+        service = new MechanicServiceImpl(repository, new MechanicMapper());
     }
 
     @Test
@@ -37,17 +40,17 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void update_whenMechanicExists_updatesEditableFieldsAndPreservesAvailability() {
+    void update_whenMechanicExists_changesStrippedNameAndSpecializationsAndKeepsAvailability() {
         Mechanic existing = mechanic(6L, "Old", Specialization.ENGINE_REPAIR);
         existing.setAvailable(false);
-        Mechanic changes = mechanic(6L, "New", Specialization.ELECTRICIAN);
         when(repository.findById(6L)).thenReturn(Optional.of(existing));
-        when(repository.save(existing)).thenReturn(existing);
 
-        assertSame(existing, service.update(changes));
-        assertEquals("New", existing.getName());
-        assertEquals(List.of(Specialization.ELECTRICIAN), existing.getSpecializationList());
-        assertFalse(existing.isAvailable());
+        MechanicResponseDTO updated = service.update(
+                new MechanicUpdateRequestDTO(6L, "  New  ", List.of(Specialization.ELECTRICIAN)));
+
+        assertEquals("New", updated.name());
+        assertEquals(List.of(Specialization.ELECTRICIAN), updated.specializations());
+        assertFalse(updated.available());
         verify(repository).save(existing);
     }
 
@@ -60,12 +63,15 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void update_whenIdIsMissingOrMechanicUnknown_rejectsUpdate() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(mechanic(null, "Alex", Specialization.ENGINE_REPAIR)));
+    void update_whenMechanicIsUnknownOrSpecializationRepeats_rejectsUpdate() {
         when(repository.findById(9L)).thenReturn(Optional.empty());
-        assertThrows(IllegalArgumentException.class,
-                () -> service.update(mechanic(9L, "Alex", Specialization.ENGINE_REPAIR)));
+        assertThrows(IllegalArgumentException.class, () -> service.update(
+                new MechanicUpdateRequestDTO(9L, "Alex", List.of(Specialization.ENGINE_REPAIR))));
+
+        when(repository.findById(6L)).thenReturn(Optional.of(mechanic(6L, "Alex", Specialization.CHASSIS)));
+        assertThrows(IllegalArgumentException.class, () -> service.update(new MechanicUpdateRequestDTO(
+                6L, "Alex", List.of(Specialization.CHASSIS, Specialization.CHASSIS))));
+
         verify(repository, never()).save(any());
     }
 
@@ -85,17 +91,11 @@ class MechanicServiceImplTest {
     }
 
     @Test
-    void createAndUpdate_whenNameHasSurroundingSpaces_stripsIt() {
+    void create_whenNameHasSurroundingSpaces_stripsIt() {
         Mechanic fresh = mechanic(null, "  Alex ", Specialization.ENGINE_REPAIR);
         when(repository.save(fresh)).thenReturn(fresh);
         service.create(fresh);
         assertEquals("Alex", fresh.getName());
-
-        Mechanic existing = mechanic(6L, "Old", Specialization.ENGINE_REPAIR);
-        when(repository.findById(6L)).thenReturn(Optional.of(existing));
-        when(repository.save(existing)).thenReturn(existing);
-        service.update(mechanic(6L, "  New  ", Specialization.ENGINE_REPAIR));
-        assertEquals("New", existing.getName());
     }
 
     private static Mechanic mechanic(Long id, String name, Specialization specialization) {

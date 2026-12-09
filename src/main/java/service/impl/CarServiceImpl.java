@@ -1,7 +1,10 @@
 package service.impl;
 
 import domain.Car;
+import dto.request.CarUpdateRequestDTO;
+import dto.response.CarResponseDTO;
 import lombok.RequiredArgsConstructor;
+import mapper.CarMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import repository.CarRepository;
@@ -14,6 +17,7 @@ import java.util.List;
 @Transactional
 public class CarServiceImpl implements CarService {
     private final CarRepository carRepository;
+    private final CarMapper carMapper;
 
     @Override
     public Car create(Car car) {
@@ -35,12 +39,16 @@ public class CarServiceImpl implements CarService {
     }
 
     @Override
-    public Car update(Car car) {
-        stripNames(car);
-        if (car.getId() == null || !carRepository.existsById(car.getId())) {
-            throw new IllegalArgumentException("A persisted car must be specified for update");
-        }
-        return carRepository.save(car);
+    public CarResponseDTO update(CarUpdateRequestDTO request) {
+        Car car = findById(request.id());
+
+        car.setMark(request.mark().strip());
+        car.setModel(request.model().strip());
+        car.setYear(request.year());
+
+        carRepository.save(car);
+
+        return carMapper.toDto(car);
     }
 
     @Override
@@ -49,7 +57,6 @@ public class CarServiceImpl implements CarService {
         carRepository.delete(car);
     }
 
-    /** Removes spaces around the make and model before they are saved. */
     private static void stripNames(Car car) {
         car.setMark(car.getMark().strip());
         car.setModel(car.getModel().strip());

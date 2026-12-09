@@ -1,5 +1,7 @@
 package service;
 
+import dto.request.CarUpdateRequestDTO;
+import dto.response.CarResponseDTO;
 import domain.Car;
 
 import java.util.List;
@@ -11,7 +13,7 @@ public interface CarService {
 
     List<Car> findAll();
 
-    Car update(Car car);
+    CarResponseDTO update(CarUpdateRequestDTO request);
 
     void delete(Long id);
 }

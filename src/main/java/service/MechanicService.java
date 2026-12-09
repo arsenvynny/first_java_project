@@ -1,5 +1,7 @@
 package service;
 
+import dto.request.MechanicUpdateRequestDTO;
+import dto.response.MechanicResponseDTO;
 import domain.Mechanic;
 
 import java.util.List;
@@ -7,7 +9,7 @@ import java.util.List;
 public interface MechanicService {
     Mechanic create(Mechanic mechanic);
 
-    Mechanic update(Mechanic mechanic);
+    MechanicResponseDTO update(MechanicUpdateRequestDTO request);
 
     Mechanic findById(Long id);
 

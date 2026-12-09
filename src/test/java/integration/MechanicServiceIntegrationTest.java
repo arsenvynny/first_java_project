@@ -1,6 +1,8 @@
 package integration;
 
 import domain.Mechanic;
+import dto.request.MechanicUpdateRequestDTO;
+import dto.response.MechanicResponseDTO;
 import domain.Specialization;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,16 +49,14 @@ class MechanicServiceIntegrationTest extends IntegrationTestBase {
     void update_whenMechanicExists_newValuesArePersisted() {
         // Given
         Long id = saveMechanic("Morgan", Specialization.CHASSIS).getId();
-        Mechanic changes = new Mechanic();
-        changes.setId(id);
-        changes.setName(" Morgan Lee ");
-        changes.setSpecializationList(List.of(Specialization.ENGINE_REPAIR));
+        MechanicUpdateRequestDTO changes =
+                new MechanicUpdateRequestDTO(id, " Morgan Lee ", List.of(Specialization.ENGINE_REPAIR));
 
         // When
-        Mechanic updated = mechanicService.update(changes);
+        MechanicResponseDTO updated = mechanicService.update(changes);
 
         // Then
-        assertEquals("Morgan Lee", updated.getName());
+        assertEquals("Morgan Lee", updated.name());
 
         inTransaction(() -> {
             Mechanic fromDb = mechanicRepository.findById(id).orElseThrow();
